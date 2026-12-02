@@ -333,6 +333,16 @@ enum StepDefinitions {
             XCTAssertEqual(XCTWaiter.wait(for: [match], timeout: medium), .completed,
                            "Audio language menu should show \(w.capture()), was “\(menu.label)”")
         }
+        r.define("the audio language menu should read exactly \"(.+)\"") { w in
+            // The instance tags tracks regionally ("en-US"); the pill must still
+            // read "English" — the long form wrapped and pushed Cast off-screen.
+            let menu = w.app.buttons["audioLanguageMenu"]
+            XCTAssertTrue(menu.waitForExistence(timeout: long), "Dubbed video should offer an audio language menu")
+            let expected = NSPredicate(format: "label == %@", w.capture())
+            let match = XCTNSPredicateExpectation(predicate: expected, object: menu)
+            XCTAssertEqual(XCTWaiter.wait(for: [match], timeout: medium), .completed,
+                           "Audio language menu should read exactly \(w.capture()), was “\(menu.label)”")
+        }
         r.define("I choose \"(.+)\" from the audio language menu") { w in
             let menu = w.app.buttons["audioLanguageMenu"]
             XCTAssertTrue(menu.waitForExistence(timeout: long), "Dubbed video should offer an audio language menu")

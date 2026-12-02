@@ -96,6 +96,14 @@ struct AudioLanguageLogicTests {
         #expect(AudioLanguageLogic.displayName(AudioLanguageLogic.original, locale: usEnglish) == "Original")
     }
 
+    @Test func shortNamesDropTheRegionButKeepTheScript() {
+        #expect(AudioLanguageLogic.shortName("en-US", locale: usEnglish) == "English")
+        #expect(AudioLanguageLogic.shortName("es", locale: usEnglish) == "Spanish")
+        #expect(AudioLanguageLogic.shortName("zh-Hans", locale: usEnglish)
+                == AudioLanguageLogic.displayName("zh-Hans", locale: usEnglish))
+        #expect(AudioLanguageLogic.shortName(AudioLanguageLogic.original, locale: usEnglish) == "Original")
+    }
+
     @Test func settingsChoicesStartWithEnglishThenOriginal() {
         let choices = AudioLanguageLogic.settingsChoices(locale: usEnglish)
         #expect(Array(choices.prefix(2)) == ["en", AudioLanguageLogic.original])

@@ -24,9 +24,11 @@ struct PlayerModeControls: View {
 }
 
 extension View {
-    /// Shared capsule styling for the mode pills.
+    /// Shared capsule styling for the mode pills. One line, always: a wrapped
+    /// pill grows tall and crowds its neighbours out of the row.
     func modePill() -> some View {
         font(.subheadline)
+            .lineLimit(1)
             .padding(.horizontal, 16).padding(.vertical, 8)
             .background(Color.secondary.opacity(0.2))
             .cornerRadius(20)

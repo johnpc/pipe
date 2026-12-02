@@ -12,6 +12,11 @@ Feature: Audio language
     And I open the full player
     Then the audio language menu should show "English"
 
+  Scenario: The language pill names the language, not the region
+    Given a video is playing
+    And I open the full player
+    Then the audio language menu should read exactly "English"
+
   Scenario: Switching a dubbed video to another language
     Given a video is playing
     And I open the full player

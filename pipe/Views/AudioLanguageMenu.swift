@@ -28,7 +28,7 @@ struct AudioLanguageMenu: View {
                     }
                 }
             } label: {
-                Label(current.map { AudioLanguageLogic.displayName($0) } ?? "Language", systemImage: "globe")
+                Label(current.map { AudioLanguageLogic.shortName($0) } ?? "Language", systemImage: "globe")
                     .modePill()
             }
             .accessibilityIdentifier("audioLanguageMenu")
