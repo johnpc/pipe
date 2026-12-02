@@ -12,6 +12,7 @@ permissions:
 
 env:
   SCHEME: pipe
+  SIMULATOR_NAME: "iPhone 17 Pro"
   DESTINATION: "platform=iOS Simulator,name=iPhone 17 Pro"
 
 jobs:
@@ -56,6 +57,16 @@ jobs:
         with:
           path: DerivedData
           key: derived-data-${{ github.sha }}
+
+      # xcodebuild shuts the simulator down after a job, and launching the test
+      # host on a device that is still cold-booting fails with "Application launch
+      # did not return a process handle nor launch error" (2026-12-01, twice in a
+      # row). Boot it and wait for it to be ready before testing.
+      - name: Boot the simulator
+        run: |
+          xcrun simctl boot "$SIMULATOR_NAME" 2>/dev/null || true
+          xcrun simctl bootstatus "$SIMULATOR_NAME" -b
+          sleep 10
 
       - name: Run unit tests
         run: |
