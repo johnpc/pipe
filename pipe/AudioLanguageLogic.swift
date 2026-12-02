@@ -85,4 +85,18 @@ enum AudioLanguageLogic {
         if code == original { return "Original" }
         return locale.localizedString(forIdentifier: code) ?? code
     }
+
+    /// `displayName` without the region — "English", not "English (United
+    /// States)" — for the player pill, where the long form wrapped to two lines
+    /// and pushed the Cast button off-screen. The script survives, so
+    /// Simplified and Traditional Chinese stay distinguishable.
+    static func shortName(_ code: String, locale: Locale = .current) -> String {
+        if code == original { return "Original" }
+        // Components keeps only what the tag spells out; `Locale.language`
+        // would infer a script ("English (Latin)").
+        let parts = Locale.Language.Components(identifier: code)
+        guard let base = parts.languageCode?.identifier else { return displayName(code, locale: locale) }
+        let regionless = [base, parts.script?.identifier].compactMap { $0 }.joined(separator: "-")
+        return locale.localizedString(forIdentifier: regionless) ?? displayName(code, locale: locale)
+    }
 }

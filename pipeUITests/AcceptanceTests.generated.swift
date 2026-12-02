@@ -15,6 +15,10 @@ final class AudioLanguageFeatureTests: AcceptanceTests {
         runScenario(feature: "audio_language.feature", scenario: "A dubbed video starts in English")
     }
 
+    func test_The_language_pill_names_the_language__not_the_region() {
+        runScenario(feature: "audio_language.feature", scenario: "The language pill names the language, not the region")
+    }
+
     func test_Switching_a_dubbed_video_to_another_language() {
         runScenario(feature: "audio_language.feature", scenario: "Switching a dubbed video to another language")
     }
