@@ -29,4 +29,10 @@ extension QueueItem {
         self = .pending(videoId: item.videoId, title: item.title, artist: item.artist,
                         thumbnail: item.thumbnail, duration: item.duration, uploadedDate: item.uploadedDate)
     }
+
+    /// A Saved-tab row (no upload date is kept, so it is never "upcoming").
+    init(pending item: SavedItem) {
+        self = .pending(videoId: item.videoId, title: item.title, artist: item.artist,
+                        thumbnail: item.thumbnail, duration: item.duration, uploadedDate: nil)
+    }
 }

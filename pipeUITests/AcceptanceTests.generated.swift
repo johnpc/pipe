@@ -357,6 +357,14 @@ final class SaveForLaterFeatureTests: AcceptanceTests {
         runScenario(feature: "save_for_later.feature", scenario: "Empty saved state")
     }
 
+    func test_The_bookmark_on_a_search_result_saves_the_video_to_the_Saved_tab() {
+        runScenario(feature: "save_for_later.feature", scenario: "The bookmark on a search result saves the video to the Saved tab")
+    }
+
+    func test_The_bookmark_on_the_detail_page_saves_the_video_before_its_details_load() {
+        runScenario(feature: "save_for_later.feature", scenario: "The bookmark on the detail page saves the video before its details load")
+    }
+
 }
 
 

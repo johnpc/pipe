@@ -36,6 +36,17 @@ struct QueueItemPendingTests {
         #expect(QueueItem(pending: v).artist == "")
     }
 
+    @Test func fromSavedItem() {
+        let q = QueueItem(pending: SavedItem(videoId: "sv", title: "Kept", artist: "Who", thumbnail: "th", duration: 300))
+        #expect(q.videoId == "sv")
+        #expect(q.title == "Kept")
+        #expect(q.artist == "Who")
+        #expect(q.duration == 300)
+        #expect(q.uploadedDate == nil)
+        #expect(q.isLive == false)
+        #expect(q.resolvedAt == nil)
+    }
+
     @Test func fromSearchItem() {
         let item = SearchItem(url: "/watch?v=s1", type: "stream", title: "Song", thumbnail: "th", uploaderName: "Artist", uploaderUrl: nil, duration: 120, name: nil, uploadedDate: "1 week ago", verified: nil, subscribers: nil, videos: nil)
         let q = QueueItem(pending: item)

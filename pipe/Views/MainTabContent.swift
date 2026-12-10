@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Routes the selected bottom-tab index to its screen, honoring Offline Mode
-/// (Feed→Downloads, Search→offline placeholder; Recents/Following are local and
+/// (Feed→Downloads, Search→offline placeholder; Saved/Following are local and
 /// unaffected). Extracted from ContentView so that file stays under the limit
 /// and the offline routing lives in one place via the pure OfflineLogic.
 struct MainTabContent: View {
@@ -30,8 +30,8 @@ struct MainTabContent: View {
             FeedView(player: player, following: following, recents: recents, saved: saved, downloads: downloads)
         case .search:
             SearchView(player: player, following: following, recents: recents, settings: settings, saved: saved, downloads: downloads)
-        case .recents:
-            RecentsView(player: player, recents: recents)
+        case .saved:
+            SavedView(player: player, saved: saved)
         case .following:
             FollowingView(player: player, following: following, recents: recents)
         case .downloads:

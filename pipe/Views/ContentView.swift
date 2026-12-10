@@ -5,7 +5,7 @@ struct ContentView: View {
     @StateObject private var following = FollowingStore()
     @StateObject private var recents = RecentsStore()
     @StateObject private var settings = AppSettings()
-    @StateObject private var saved = SavedStore()
+    @StateObject private var saved = SavedStore.shared
     @StateObject private var downloads = DownloadStore()
     @StateObject private var cast = CastStore()
     @StateObject private var toast = ToastManager.shared
