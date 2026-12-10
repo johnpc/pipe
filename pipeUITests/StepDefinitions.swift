@@ -38,8 +38,8 @@ enum StepDefinitions {
         r.define("I have saved nothing") { _ in }
 
         // MARK: Tab navigation
-        r.define("I should see the Feed, Search, Recents, Following, and Settings tabs") { w in
-            for tab in ["Feed", "Search", "Recents", "Following", "Settings"] {
+        r.define("I should see the Feed, Search, Saved, Following, and Settings tabs") { w in
+            for tab in ["Feed", "Search", "Saved", "Following", "Settings"] {
                 XCTAssertTrue(w.app.buttons[tab].waitForExistence(timeout: medium), "\(tab) tab should exist")
             }
         }
@@ -289,8 +289,15 @@ enum StepDefinitions {
                           "Channel screen should show its videos")
         }
 
-        // MARK: Following / Recents tabs + tolerant empty states
-        r.define("I open the (Following|Recents|Settings) tab") { w in selectTab(w, w.capture()) }
+        // MARK: Following / Saved tabs + tolerant empty states
+        r.define("I open the (Following|Saved|Settings) tab") { w in selectTab(w, w.capture()) }
+        r.define("I open the Recents screen from the Feed") { w in
+            selectTab(w, "Feed")
+            let recents = w.app.buttons["recentsButton"]
+            XCTAssertTrue(recents.waitForExistence(timeout: medium), "The Feed toolbar should link to Recents")
+            recents.tap()
+            XCTAssertTrue(w.app.navigationBars["Recents"].waitForExistence(timeout: medium), "The Recents screen should open")
+        }
         r.define("I should see a \"(.+)\" empty state") { w in
             // Tolerant: persisted state may carry over between launches on the
             // shared simulator, so accept the empty state OR existing content.
@@ -547,10 +554,29 @@ enum StepDefinitions {
         }
 
         // MARK: Save for later
-        r.define("I open the Saved screen from the Feed") { w in
-            let saved = w.app.buttons["savedButton"]
-            XCTAssertTrue(saved.waitForExistence(timeout: medium))
-            saved.tap()
+        r.define("I tap the bookmark on the first result") { w in
+            let save = w.app.buttons["saveButton"].firstMatch
+            XCTAssertTrue(save.waitForExistence(timeout: long), "Every result row should carry a bookmark")
+            XCTAssertEqual(save.label, "Save for Later", "A fresh launch starts with nothing saved")
+            save.tap()
+        }
+        r.define("the bookmark on the first result should show the video as saved") { w in
+            let save = w.app.buttons["saveButton"].firstMatch
+            XCTAssertTrue(waitUntil(short) { save.label == "Remove from Saved" }, "The bookmark should fill in once tapped")
+        }
+        r.define("I tap the bookmark on the detail page") { w in
+            // Appears with the row's preview, before /streams has answered.
+            let save = w.app.buttons["detailSaveButton"]
+            XCTAssertTrue(save.waitForExistence(timeout: long), "The detail page should carry a bookmark")
+            save.tap()
+            XCTAssertTrue(waitUntil(short) { save.label == "Remove from Saved" }, "The detail bookmark should fill in once tapped")
+        }
+        r.define("the saved video should appear in my Saved list") { w in
+            // The first MrBeast result (and the detail page opened from it) is the
+            // known fixture title; inside a list row, so the mini player never counts.
+            XCTAssertTrue(w.app.navigationBars["Saved"].waitForExistence(timeout: medium), "The Saved tab should be showing")
+            XCTAssertTrue(w.app.cells.staticTexts[searchStreamTitle].waitForExistence(timeout: medium),
+                          "The saved video should be listed on the Saved tab")
         }
 
         // MARK: Feed sorting

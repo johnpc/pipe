@@ -109,7 +109,10 @@ final class ViewRenderTests: XCTestCase {
         render(PlayerTabsView(player: p, detail: NowPlayingDetail(), wide: true))
         render(ChaptersView(chapters: [Chapter(title: "Intro", start: 0, image: nil), Chapter(title: "Main", start: 120, image: nil)], current: "Main") { _ in })
     }
-    func testRenderTabButton() { render(TabButton(icon: "clock", label: "Recents", isSelected: true) {}) }
+    func testRenderTabButton() { render(TabButton(icon: "bookmark", label: "Saved", isSelected: true) {}) }
+    func testRenderBottomTabBarEveryTab() {
+        for tab in 0..<4 { render(BottomTabBar(selectedTab: .constant(tab)) {}) }
+    }
 
     // MARK: - Offline mode
 
@@ -209,6 +212,36 @@ final class ViewRenderTests: XCTestCase {
         let s = makeSaved()
         s.add(SavedItem(videoId: "v1", title: "Saved One", artist: "A", thumbnail: "t", duration: 60))
         render(NavigationStack { SavedView(player: p, saved: s) })
+        render(NavigationStack { SavedView(player: p, saved: s) }.environment(\.horizontalSizeClass, .regular))
+    }
+
+    /// The Saved row's actions fire the injected closures (render-level wiring).
+    func testRenderSavedRowCompactAndRegular() {
+        let item = SavedItem(videoId: "v1", title: "Saved One", artist: "A", thumbnail: "t", duration: 60)
+        render(SavedRow(item: item, onPlay: {}, onQueue: {}, onUnsave: {}))
+        render(SavedRow(item: item, onPlay: {}, onQueue: {}, onUnsave: {}).environment(\.horizontalSizeClass, .regular))
+    }
+
+    /// The row bookmark in both states, and the detail toolbar's bookmark with
+    /// and without something to save.
+    func testRenderSaveControls() {
+        render(RowPlayButtons(onPlay: {}, onQueue: {}, isSaved: false, onToggleSave: {}))
+        render(RowPlayButtons(onPlay: {}, onQueue: {}, isSaved: true, onToggleSave: {}))
+        let s = makeSaved()
+        let item = SavedItem(videoId: "v1", title: "T", artist: "A", thumbnail: "t", duration: 60)
+        render(DetailSaveButton(item: nil, saved: s))
+        render(DetailSaveButton(item: item, saved: s))
+        s.add(item)
+        render(DetailSaveButton(item: item, saved: s))
+    }
+
+    /// While /streams is in flight the page shows the row's preview + Play, not a bare spinner.
+    func testRenderDetailLoadingViewFromPreview() {
+        let (p, _, _) = makeStores()
+        let preview = DetailPreview(title: "T", uploader: "U", thumbnail: "th", duration: 120, uploadedDate: "1 day ago")
+        render(NavigationStack { ScrollView { DetailLoadingHeader(videoId: "v1", preview: preview, player: p) } })
+        render(NavigationStack { DetailView(videoId: "v1", player: p, preview: preview, saved: makeSaved()) })
+        render(NavigationStack { DetailView(videoId: "v1", player: p, preview: preview, saved: makeSaved()) }.environment(\.horizontalSizeClass, .regular))
     }
 
     func testRenderDownloadsViewEmpty() {
@@ -283,8 +316,8 @@ final class ViewRenderTests: XCTestCase {
 
     func testRenderFeedDestinationRoutes() {
         let (p, _, _) = makeStores()
-        for dest in ["downloads", "trending", "saved"] {
-            render(NavigationStack { FeedDestination(dest: dest, player: p, saved: makeSaved(), downloads: makeDownloads()) })
+        for dest in ["downloads", "trending", "saved", "recents", "playlists"] {
+            render(NavigationStack { FeedDestination(dest: dest, player: p, recents: makeStores().2, saved: makeSaved(), downloads: makeDownloads()) })
         }
     }
 

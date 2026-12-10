@@ -6,6 +6,7 @@ struct PlaylistView: View {
     let title: String
     @ObservedObject var player: PlayerState
     @ObservedObject var saved: SavedPlaylistsStore
+    @ObservedObject var savedVideos: SavedStore = .shared
     @State private var state: LoadState<PlaylistResponse> = .loading
 
     var body: some View {
@@ -22,7 +23,8 @@ struct PlaylistView: View {
                         NavigationLink(value: v) {
                             VideoRow(v: v, isCompleted: false, resumeTime: nil,
                                      onPlay: { play(v) }, onQueue: { queue(v) },
-                                     onCast: { Playback.cast(videoId: v.videoId, player: player) })
+                                     onCast: { Playback.cast(videoId: v.videoId, player: player) },
+                                     isSaved: savedVideos.isSaved(v.videoId), onToggleSave: { Haptics.tap(); savedVideos.toggle(SavedItem(v)) })
                         }
                     }
                 }

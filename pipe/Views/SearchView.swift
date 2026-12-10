@@ -85,7 +85,7 @@ struct SearchView: View {
         Playback.cast(videoId: item.videoId, player: player)
     }
     private func savedItem(_ item: SearchItem) -> SavedItem {
-        SavedItem(videoId: item.videoId, title: item.displayTitle, artist: item.displayUploader, thumbnail: item.displayThumbnail, duration: item.duration ?? 0)
+        SavedItem(item)
     }
     private func toggleDownload(_ item: SearchItem) {
         Task {

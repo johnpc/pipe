@@ -5,6 +5,7 @@ import SwiftUI
 struct RelatedVideosView: View {
     let related: [RelatedStream]
     @ObservedObject var player: PlayerState
+    @ObservedObject var saved: SavedStore = .shared
     /// Inside a navigation stack (the detail page) rows push their own detail
     /// page, with the chevron every other list row has. In the player sheet
     /// there is no stack, so rows are plain.
@@ -28,7 +29,8 @@ struct RelatedVideosView: View {
                  onPlay: { run(v, .play) },
                  onQueue: { run(v, .queue) },
                  onPlayNext: { run(v, .playNext) },
-                 onCast: { Playback.cast(videoId: v.videoId, player: player) })
+                 onCast: { Playback.cast(videoId: v.videoId, player: player) },
+                 isSaved: saved.isSaved(v.videoId), onToggleSave: { Haptics.tap(); saved.toggle(SavedItem(v)) })
             .accessibilityIdentifier("relatedRow")
     }
 

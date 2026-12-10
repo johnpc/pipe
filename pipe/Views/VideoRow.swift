@@ -56,7 +56,8 @@ struct VideoRow: View {
 
                 Spacer()
 
-                RowPlayButtons(onPlay: status.isPlayable ? onPlay : nil, onQueue: status.isPlayable ? onQueue : nil)
+                RowPlayButtons(onPlay: status.isPlayable ? onPlay : nil, onQueue: status.isPlayable ? onQueue : nil,
+                               isSaved: isSaved, onToggleSave: status.isPlayable ? onToggleSave : nil)
             }
 
             if !m.titleBesideArt {

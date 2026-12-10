@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// The loaded body of a video's detail page: header (thumbnail, title, uploader,
-/// play/queue actions), chapters, description, related videos, and inline
-/// comments. Extracted from DetailView so each file keeps one purpose.
+/// play/queue actions), chapters, description, and related videos. The comments
+/// section lives in DetailView so it is one view across the loading → loaded
+/// flip (fetched once, no flicker). Extracted so each file keeps one purpose.
 struct DetailContent: View {
     let videoId: String
     let stream: StreamResponse
@@ -21,10 +22,6 @@ struct DetailContent: View {
             if let related = stream.relatedStreams, !related.isEmpty {
                 RelatedVideosView(related: related, player: player, navigable: true)
             }
-            Text("Comments").font(.headline)
-            CommentsList(videoId: videoId)
-                .frame(minHeight: 320)
-                .accessibilityIdentifier("detailComments")
         }
     }
 
@@ -41,20 +38,7 @@ struct DetailContent: View {
                         .font(.caption).bold().foregroundStyle(.red)
                         .accessibilityIdentifier("detailLive")
                 }
-                HStack(spacing: 12) {
-                    Button { run(.play) } label: {
-                        Label("Play", systemImage: "play.fill")
-                            .font(.subheadline)
-                            .padding(.horizontal, 12).padding(.vertical, 6)
-                            .background(Color.accentColor).foregroundColor(.white).cornerRadius(16)
-                    }.accessibilityIdentifier("detailPlayButton")
-                    Button { run(.queue) } label: {
-                        Label("Queue", systemImage: "plus")
-                            .font(.subheadline)
-                            .padding(.horizontal, 12).padding(.vertical, 6)
-                            .background(Color.secondary.opacity(0.2)).cornerRadius(16)
-                    }
-                }
+                DetailActionButtons(onPlay: { run(.play) }, onQueue: { run(.queue) })
             }
         }
     }

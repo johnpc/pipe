@@ -20,6 +20,6 @@ struct RowMetricsTests {
 
     @Test func sidebarMirrorsTheTabBar() {
         #expect(SidebarItem.primary.map(\.tab) == [0, 1, 2, 3])
-        #expect(SidebarItem.primary.map(\.label) == ["Feed", "Search", "Recents", "Following"])
+        #expect(SidebarItem.primary.map(\.label) == ["Feed", "Search", "Saved", "Following"])
     }
 }

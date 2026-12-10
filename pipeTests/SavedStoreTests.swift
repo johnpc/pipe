@@ -65,6 +65,23 @@ struct SavedStoreTests {
         #expect(SavedStore(defaults: suite).items.map(\.videoId) == ["x"])
     }
 
+    @Test func savedItemsComeFromEveryRowShape() {
+        let related = RelatedStream(url: "/watch?v=a", title: "A", thumbnail: "ta", duration: 90, uploaderName: "Chan", uploadedDate: "1 day ago", uploaded: nil)
+        #expect(SavedItem(related) == SavedItem(videoId: "a", title: "A", artist: "Chan", thumbnail: "ta", duration: 90))
+        let anonymous = RelatedStream(url: "/watch?v=a", title: "A", thumbnail: "ta", duration: 90, uploaderName: nil, uploadedDate: nil, uploaded: nil)
+        #expect(SavedItem(anonymous).artist == "")
+        let search = SearchItem(url: "/watch?v=b", type: "stream", title: "B", thumbnail: "tb", uploaderName: "Up", uploaderUrl: nil, duration: nil, name: nil, uploadedDate: nil, verified: nil, subscribers: nil, videos: nil)
+        #expect(SavedItem(search) == SavedItem(videoId: "b", title: "B", artist: "Up", thumbnail: "tb", duration: 0))
+        let preview = DetailPreview(title: "C", uploader: "U", thumbnail: "tc", duration: 30, uploadedDate: nil)
+        #expect(SavedItem(videoId: "c", preview: preview) == SavedItem(videoId: "c", title: "C", artist: "U", thumbnail: "tc", duration: 30))
+        let stream = StreamResponse(title: "D", description: nil, uploader: "V", uploaderUrl: nil, duration: 45, hls: nil, audioStreams: [], videoStreams: [], thumbnailUrl: "td", uploadDate: nil, chapters: nil, relatedStreams: nil)
+        #expect(SavedItem(videoId: "d", stream: stream) == SavedItem(videoId: "d", title: "D", artist: "V", thumbnail: "td", duration: 45))
+    }
+
+    @Test func sharedInstanceIsOneObject() {
+        #expect(SavedStore.shared === SavedStore.shared)
+    }
+
     @Test func savedItemRoundTrips() throws {
         let i = item("a")
         let data = try JSONEncoder().encode(i)

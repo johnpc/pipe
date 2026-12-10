@@ -30,6 +30,9 @@ struct DetailPreview: Equatable, Hashable {
     init(_ item: RecentItem) {
         self.init(title: item.title, uploader: item.artist, thumbnail: item.thumbnail, duration: item.duration, uploadedDate: item.uploadedDate)
     }
+    init(_ item: SavedItem) {
+        self.init(title: item.title, uploader: item.artist, thumbnail: item.thumbnail, duration: item.duration, uploadedDate: nil)
+    }
 }
 
 /// The detail page's state. Beyond load/fail it tells apart the two reasons a

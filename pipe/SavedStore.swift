@@ -2,7 +2,7 @@ import Foundation
 import Combine
 
 /// A saved item ("Save for later") — minimal metadata to display and play.
-struct SavedItem: Codable, Identifiable, Equatable {
+struct SavedItem: Codable, Identifiable, Hashable {
     var id: String { videoId }
     let videoId: String
     let title: String
@@ -11,9 +11,33 @@ struct SavedItem: Codable, Identifiable, Equatable {
     let duration: Int
 }
 
+extension SavedItem {
+    /// What a feed / channel / playlist / related row knows about its video.
+    init(_ v: RelatedStream) {
+        self.init(videoId: v.videoId, title: v.title, artist: v.uploaderName ?? "", thumbnail: v.thumbnail, duration: v.duration)
+    }
+    /// What a search result row knows about its video.
+    init(_ item: SearchItem) {
+        self.init(videoId: item.videoId, title: item.displayTitle, artist: item.displayUploader,
+                  thumbnail: item.displayThumbnail, duration: item.duration ?? 0)
+    }
+    /// What a detail page knows before its stream has loaded.
+    init(videoId: String, preview: DetailPreview) {
+        self.init(videoId: videoId, title: preview.title, artist: preview.uploader, thumbnail: preview.thumbnail, duration: preview.duration)
+    }
+    /// What a detail page knows once its stream has loaded.
+    init(videoId: String, stream: StreamResponse) {
+        self.init(videoId: videoId, title: stream.title, artist: stream.uploader, thumbnail: stream.thumbnailUrl, duration: stream.duration)
+    }
+}
+
 /// Persisted "Save for later" list, mirroring the FollowingStore pattern with an
 /// injectable UserDefaults so it's testable in isolation.
 class SavedStore: ObservableObject {
+    /// Shared instance for the views (mirrors SavedPlaylistsStore.shared). Tests
+    /// construct their own with an injected UserDefaults for isolation.
+    static let shared = SavedStore()
+
     @Published var items: [SavedItem] = []
     private let key = "savedItems"
     private let defaults: UserDefaults

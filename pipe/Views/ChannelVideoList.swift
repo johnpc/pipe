@@ -6,6 +6,7 @@ struct ChannelVideoList: View {
     let channelId: String
     @ObservedObject var player: PlayerState
     @ObservedObject var recents: RecentsStore
+    @ObservedObject var saved: SavedStore = .shared
     @State var videos: [RelatedStream]
     @State var nextpage: String?
     @State private var loadingMore = false
@@ -14,7 +15,9 @@ struct ChannelVideoList: View {
         List {
             ForEach(videos) { v in
                 NavigationLink(value: v) {
-                    VideoRow(v: v, isCompleted: recents.isCompleted(videoId: v.videoId), resumeTime: recents.resumeTime(videoId: v.videoId), onPlay: { play(v, .play) }, onQueue: { play(v, .queue) }, onCast: { Playback.cast(videoId: v.videoId, player: player) })
+                    VideoRow(v: v, isCompleted: recents.isCompleted(videoId: v.videoId), resumeTime: recents.resumeTime(videoId: v.videoId),
+                             onPlay: { play(v, .play) }, onQueue: { play(v, .queue) }, onCast: { Playback.cast(videoId: v.videoId, player: player) },
+                             isSaved: saved.isSaved(v.videoId), onToggleSave: { Haptics.tap(); saved.toggle(SavedItem(v)) })
                 }
             }
             if Pagination.hasMore(nextpage) {

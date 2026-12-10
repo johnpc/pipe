@@ -37,7 +37,7 @@ Requires iOS 26 or later.
 - **Followed channels** and channel browsing (videos, subscriber counts).
 - **Playlists** — browse, play all, and save.
 - **Comments** rendered as rich text; video descriptions rendered as HTML.
-- **Watch history (Recents)** and **Save for later**.
+- **Save for later** — a bookmark on every video row and detail page; the **Saved** tab lists them. **Watch history (Recents)** sits behind the clock in the Feed toolbar.
 - **Downloads & Offline Mode** — download for offline playback and hide network-dependent tabs.
 
 ## How it works

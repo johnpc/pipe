@@ -5,6 +5,7 @@ struct ChannelView: View {
     @ObservedObject var player: PlayerState
     @ObservedObject var following: FollowingStore
     @ObservedObject var recents: RecentsStore
+    @ObservedObject var saved: SavedStore = .shared
     @State var channel: ChannelResponse?
     @State var failed = false
     @State private var selectedTab = "videos"
@@ -44,7 +45,9 @@ struct ChannelView: View {
                     } else {
                         List(tabContent) { v in
                             NavigationLink(value: v) {
-                                VideoRow(v: v, isCompleted: recents.isCompleted(videoId: v.videoId), resumeTime: recents.resumeTime(videoId: v.videoId), onPlay: { play(v, .play) }, onQueue: { play(v, .queue) }, onCast: { Playback.cast(videoId: v.videoId, player: player) })
+                                VideoRow(v: v, isCompleted: recents.isCompleted(videoId: v.videoId), resumeTime: recents.resumeTime(videoId: v.videoId),
+                                         onPlay: { play(v, .play) }, onQueue: { play(v, .queue) }, onCast: { Playback.cast(videoId: v.videoId, player: player) },
+                                         isSaved: saved.isSaved(v.videoId), onToggleSave: { Haptics.tap(); saved.toggle(SavedItem(v)) })
                             }
                         }
                         .listStyle(.plain)

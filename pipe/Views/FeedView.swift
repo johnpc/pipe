@@ -43,7 +43,7 @@ struct FeedView: View {
         .refreshable { await loadFeed() }
         .navigationTitle("Feed")
         .navigationDestination(for: String.self) { dest in
-            FeedDestination(dest: dest, player: player, saved: saved, downloads: downloads)
+            FeedDestination(dest: dest, player: player, recents: recents, saved: saved, downloads: downloads)
         }
         .navigationDestination(for: RelatedStream.self) { DetailView(videoId: $0.videoId, player: player, preview: DetailPreview($0)) }
         .toolbar { FeedToolbar(sort: $sort, hideWatched: $hideWatched) }
@@ -62,7 +62,7 @@ struct FeedView: View {
                      onPlay: { playVideo(v) }, onQueue: { queueVideo(v) },
                      onPlayNext: { playNextVideo(v) },
                      onCast: { Playback.cast(videoId: v.videoId, player: player) },
-                     isSaved: saved.isSaved(v.videoId), onToggleSave: { Haptics.tap(); saved.toggle(savedItem(v)) },
+                     isSaved: saved.isSaved(v.videoId), onToggleSave: { Haptics.tap(); saved.toggle(SavedItem(v)) },
                      isDownloaded: downloads.isDownloaded(v.videoId), onToggleDownload: { Haptics.tap(); toggleDownload(v) })
         }
     }
@@ -79,10 +79,6 @@ struct FeedView: View {
             cache.save(fetched)
         }
         loading = false
-    }
-
-    private func savedItem(_ v: RelatedStream) -> SavedItem {
-        SavedItem(videoId: v.videoId, title: v.title, artist: v.uploaderName ?? "", thumbnail: v.thumbnail, duration: v.duration)
     }
 
     private func playVideo(_ v: RelatedStream) {

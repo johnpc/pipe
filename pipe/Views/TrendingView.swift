@@ -4,6 +4,7 @@ import SwiftUI
 /// new user follows no channels and the Feed is empty.
 struct TrendingView: View {
     @ObservedObject var player: PlayerState
+    @ObservedObject var saved: SavedStore = .shared
     @State private var state: LoadState<[RelatedStream]> = .loading
 
     var body: some View {
@@ -19,7 +20,8 @@ struct TrendingView: View {
                         NavigationLink(value: v) {
                             VideoRow(v: v, onPlay: { run(v, .play) }, onQueue: { run(v, .queue) },
                                      onPlayNext: { run(v, .playNext) },
-                                     onCast: { Playback.cast(videoId: v.videoId, player: player) })
+                                     onCast: { Playback.cast(videoId: v.videoId, player: player) },
+                                     isSaved: saved.isSaved(v.videoId), onToggleSave: { Haptics.tap(); saved.toggle(SavedItem(v)) })
                         }
                     }
                     .listStyle(.plain)

@@ -5,14 +5,14 @@ Feature: Choosing a Piped instance
   So that pipe never talks to a server I didn't choose
 
   # pipe ships with no server. Until an instance is set, Feed and Search show
-  # the setup screen; Recents and Following (local data) keep working.
+  # the setup screen; Saved and Following (local data) keep working.
   Scenario: A fresh install asks for an instance on the network tabs
     Given the app is launched
     Then I should see the instance setup screen
     When I tap the Search tab
     Then I should see the instance setup screen
-    When I tap the Recents tab
-    Then the Recents screen should appear
+    When I tap the Saved tab
+    Then the Saved screen should appear
 
   Scenario: Entering an instance unlocks the Feed
     Given the app is launched

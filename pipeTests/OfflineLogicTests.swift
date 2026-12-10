@@ -8,7 +8,7 @@ struct OfflineLogicTests {
     @Test func onlineRoutesEachTabToItsScreen() {
         #expect(OfflineLogic.screen(forTab: 0, offline: false) == .feed)
         #expect(OfflineLogic.screen(forTab: 1, offline: false) == .search)
-        #expect(OfflineLogic.screen(forTab: 2, offline: false) == .recents)
+        #expect(OfflineLogic.screen(forTab: 2, offline: false) == .saved)
         #expect(OfflineLogic.screen(forTab: 3, offline: false) == .following)
     }
 
@@ -17,7 +17,7 @@ struct OfflineLogicTests {
     @Test func unconfiguredShowsSetupOnNetworkTabsOnly() {
         #expect(OfflineLogic.screen(forTab: 0, offline: false, configured: false) == .instanceSetup)
         #expect(OfflineLogic.screen(forTab: 1, offline: false, configured: false) == .instanceSetup)
-        #expect(OfflineLogic.screen(forTab: 2, offline: false, configured: false) == .recents)
+        #expect(OfflineLogic.screen(forTab: 2, offline: false, configured: false) == .saved)
         #expect(OfflineLogic.screen(forTab: 3, offline: false, configured: false) == .following)
     }
 
@@ -38,8 +38,8 @@ struct OfflineLogicTests {
     }
 
     @Test func offlineLeavesLocalTabsAlone() {
-        // Recents + Following read persisted state, so they still work offline.
-        #expect(OfflineLogic.screen(forTab: 2, offline: true) == .recents)
+        // Saved + Following read persisted state, so they still work offline.
+        #expect(OfflineLogic.screen(forTab: 2, offline: true) == .saved)
         #expect(OfflineLogic.screen(forTab: 3, offline: true) == .following)
     }
 

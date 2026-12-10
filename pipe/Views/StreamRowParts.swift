@@ -30,17 +30,29 @@ struct ThumbnailBadge: View {
     }
 }
 
-/// The play and add-to-queue controls at a row's trailing edge. Rows pass nil
-/// for both when the item is an unaired premiere: there is nothing to play.
+/// The play, save-for-later, and add-to-queue controls at a row's trailing
+/// edge. Rows pass nil for play/queue when the item is an unaired premiere:
+/// there is nothing to play. The bookmark only appears when the row can save
+/// (it has a store); it is the discoverable way into the Saved tab, the
+/// long-press menu being the hidden one.
 struct RowPlayButtons: View {
     var onPlay: (() -> Void)?
     var onQueue: (() -> Void)?
+    var isSaved: Bool = false
+    var onToggleSave: (() -> Void)? = nil
 
     var body: some View {
         if let onPlay {
             Button(action: onPlay) {
                 Image(systemName: "play.circle.fill").font(.title2)
             }.buttonStyle(.plain).accessibilityIdentifier("playButton").accessibilityLabel("Play")
+        }
+        if let onToggleSave {
+            Button(action: onToggleSave) {
+                Image(systemName: isSaved ? "bookmark.fill" : "bookmark").font(.title3)
+                    .foregroundStyle(isSaved ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+            }.buttonStyle(.plain).accessibilityIdentifier("saveButton")
+                .accessibilityLabel(isSaved ? "Remove from Saved" : "Save for Later")
         }
         if let onQueue {
             Button(action: onQueue) {
