@@ -15,7 +15,7 @@ struct FeedDestination: View {
         case "downloads": DownloadsView(player: player, downloads: downloads)
         case "trending": TrendingView(player: player)
         case "playlists": SavedPlaylistsView(player: player, saved: .shared)
-        case "saved": SavedView(player: player, saved: saved)  // still reachable by value (deep links, older callers)
+        case "saved": SavedView(player: player, saved: saved, recents: recents, downloads: downloads)  // still reachable by value (deep links, older callers)
         default: RecentsView(player: player, recents: recents)
         }
     }

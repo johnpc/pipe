@@ -31,7 +31,8 @@ struct DetailPreview: Equatable, Hashable {
         self.init(title: item.title, uploader: item.artist, thumbnail: item.thumbnail, duration: item.duration, uploadedDate: item.uploadedDate)
     }
     init(_ item: SavedItem) {
-        self.init(title: item.title, uploader: item.artist, thumbnail: item.thumbnail, duration: item.duration, uploadedDate: nil)
+        self.init(title: item.title, uploader: item.artist, thumbnail: item.thumbnail, duration: item.duration,
+                  uploadedDate: item.uploadedDate, isShort: item.isShort)
     }
 }
 

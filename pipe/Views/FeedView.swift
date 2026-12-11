@@ -57,13 +57,7 @@ struct FeedView: View {
         // The row navigates to the video's detail page (description, comments)
         // WITHOUT starting playback; the play/queue buttons remain the way to play.
         NavigationLink(value: v) {
-            VideoRow(v: v, isCompleted: recents.isCompleted(videoId: v.videoId),
-                     resumeTime: recents.resumeTime(videoId: v.videoId),
-                     onPlay: { playVideo(v) }, onQueue: { queueVideo(v) },
-                     onPlayNext: { playNextVideo(v) },
-                     onCast: { Playback.cast(videoId: v.videoId, player: player) },
-                     isSaved: saved.isSaved(v.videoId), onToggleSave: { Haptics.tap(); saved.toggle(SavedItem(v)) },
-                     isDownloaded: downloads.isDownloaded(v.videoId), onToggleDownload: { Haptics.tap(); toggleDownload(v) })
+            LibraryVideoRow(v: v, player: player, recents: recents, saved: saved, downloads: downloads)
         }
     }
 
@@ -81,25 +75,7 @@ struct FeedView: View {
         loading = false
     }
 
-    private func playVideo(_ v: RelatedStream) {
-        Task { await Playback.run(videoId: v.videoId, action: .play, player: player) }
-    }
-
-    private func queueVideo(_ v: RelatedStream) {
-        Playback.perform(QueueItem(pending: v), action: .queue, player: player)
-    }
-
-    private func playNextVideo(_ v: RelatedStream) {
-        Playback.perform(QueueItem(pending: v), action: .playNext, player: player)
-    }
-
     private func resume(_ item: RecentItem) {  // playItem seeks to saved position
         Task { await Playback.run(videoId: item.videoId, action: .play, player: player) }
-    }
-
-    private func toggleDownload(_ v: RelatedStream) {
-        Task {
-            await DownloadCoordinator.toggle(videoId: v.videoId, title: v.title, artist: v.uploaderName ?? "", thumbnail: v.thumbnail, duration: v.duration, downloads: downloads)
-        }
     }
 }
