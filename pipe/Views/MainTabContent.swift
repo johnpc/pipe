@@ -31,7 +31,7 @@ struct MainTabContent: View {
         case .search:
             SearchView(player: player, following: following, recents: recents, settings: settings, saved: saved, downloads: downloads)
         case .saved:
-            SavedView(player: player, saved: saved)
+            SavedView(player: player, saved: saved, recents: recents, downloads: downloads)
         case .following:
             FollowingView(player: player, following: following, recents: recents)
         case .downloads:

@@ -204,22 +204,25 @@ final class ViewRenderTests: XCTestCase {
 
     func testRenderSavedViewEmpty() {
         let (p, _, _) = makeStores()
-        render(NavigationStack { SavedView(player: p, saved: makeSaved()) })
+        render(NavigationStack { SavedView(player: p, saved: makeSaved(), recents: makeStores().2, downloads: makeDownloads()) })
     }
 
     func testRenderSavedViewWithItems() {
-        let (p, _, _) = makeStores()
-        let s = makeSaved()
-        s.add(SavedItem(videoId: "v1", title: "Saved One", artist: "A", thumbnail: "t", duration: 60))
-        render(NavigationStack { SavedView(player: p, saved: s) })
-        render(NavigationStack { SavedView(player: p, saved: s) }.environment(\.horizontalSizeClass, .regular))
+        let (p, _, r) = makeStores()
+        let s = makeSaved(), d = makeDownloads()
+        s.add(SavedItem(videoId: "v1", title: "Saved One", artist: "A", thumbnail: "t", duration: 60, uploadedDate: "2026-11-01T00:00:00Z"))
+        render(NavigationStack { SavedView(player: p, saved: s, recents: r, downloads: d) })
+        render(NavigationStack { SavedView(player: p, saved: s, recents: r, downloads: d) }.environment(\.horizontalSizeClass, .regular))
     }
 
-    /// The Saved row's actions fire the injected closures (render-level wiring).
-    func testRenderSavedRowCompactAndRegular() {
-        let item = SavedItem(videoId: "v1", title: "Saved One", artist: "A", thumbnail: "t", duration: 60)
-        render(SavedRow(item: item, onPlay: {}, onQueue: {}, onUnsave: {}))
-        render(SavedRow(item: item, onPlay: {}, onQueue: {}, onUnsave: {}).environment(\.horizontalSizeClass, .regular))
+    /// The store-wired row Feed and Saved share, saved and not, in both size classes.
+    func testRenderLibraryVideoRowCompactAndRegular() {
+        let (p, _, r) = makeStores()
+        let s = makeSaved(), d = makeDownloads()
+        let item = SavedItem(videoId: "v1", title: "Saved One", artist: "A", thumbnail: "t", duration: 60, uploadedDate: "2026-11-01T00:00:00Z")
+        render(LibraryVideoRow(v: item.asRelatedStream, player: p, recents: r, saved: s, downloads: d))
+        s.add(item)
+        render(LibraryVideoRow(v: item.asRelatedStream, player: p, recents: r, saved: s, downloads: d).environment(\.horizontalSizeClass, .regular))
     }
 
     /// The row bookmark in both states, and the detail toolbar's bookmark with

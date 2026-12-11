@@ -1,36 +1,6 @@
 import Foundation
 import Combine
 
-/// A saved item ("Save for later") — minimal metadata to display and play.
-struct SavedItem: Codable, Identifiable, Hashable {
-    var id: String { videoId }
-    let videoId: String
-    let title: String
-    let artist: String
-    let thumbnail: String
-    let duration: Int
-}
-
-extension SavedItem {
-    /// What a feed / channel / playlist / related row knows about its video.
-    init(_ v: RelatedStream) {
-        self.init(videoId: v.videoId, title: v.title, artist: v.uploaderName ?? "", thumbnail: v.thumbnail, duration: v.duration)
-    }
-    /// What a search result row knows about its video.
-    init(_ item: SearchItem) {
-        self.init(videoId: item.videoId, title: item.displayTitle, artist: item.displayUploader,
-                  thumbnail: item.displayThumbnail, duration: item.duration ?? 0)
-    }
-    /// What a detail page knows before its stream has loaded.
-    init(videoId: String, preview: DetailPreview) {
-        self.init(videoId: videoId, title: preview.title, artist: preview.uploader, thumbnail: preview.thumbnail, duration: preview.duration)
-    }
-    /// What a detail page knows once its stream has loaded.
-    init(videoId: String, stream: StreamResponse) {
-        self.init(videoId: videoId, title: stream.title, artist: stream.uploader, thumbnail: stream.thumbnailUrl, duration: stream.duration)
-    }
-}
-
 /// Persisted "Save for later" list, mirroring the FollowingStore pattern with an
 /// injectable UserDefaults so it's testable in isolation.
 class SavedStore: ObservableObject {
@@ -41,6 +11,9 @@ class SavedStore: ObservableObject {
     @Published var items: [SavedItem] = []
     private let key = "savedItems"
     private let defaults: UserDefaults
+    /// Videos whose upload date was already looked up this launch, so one with
+    /// no date (a livestream) isn't refetched on every visit to the tab.
+    private var datesTried: Set<String> = []
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -83,6 +56,18 @@ class SavedStore: ObservableObject {
             items.remove(at: index)
         }
         save()
+    }
+
+    /// Fill in upload dates for items saved before `SavedItem` carried one, one
+    /// lookup per video per launch. `fetch` returns the video's upload date.
+    func backfillDates(fetch: (String) async throws -> String? = { try await PipedAPI.streams($0).uploadDate }) async {
+        for item in items where item.uploadedDate == nil && !datesTried.contains(item.videoId) {
+            datesTried.insert(item.videoId)
+            guard let date = try? await fetch(item.videoId),
+                  let index = items.firstIndex(where: { $0.videoId == item.videoId }) else { continue }
+            items[index].uploadedDate = date
+            save()
+        }
     }
 
     /// Toggle saved state; returns the new state (true = now saved).
