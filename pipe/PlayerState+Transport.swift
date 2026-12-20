@@ -55,6 +55,9 @@ extension PlayerState {
         let before = phase
         apply(.status(status))
         guard phase != before else { return }
+        // A pause we did not issue (PiP, a route loss) still starts the clock
+        // that decides whether the next Play must rebuild (see `resume`).
+        if phase == .paused, pausedAt == nil { pausedAt = Date() }
         log.event("status", "adopt", fields: ["raw": String(status.rawValue), "from": before.label, "to": phase.label])
         updateNowPlaying()
     }

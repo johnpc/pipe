@@ -31,8 +31,9 @@ struct DownloadButton: View {
         let r = Playback.resolve(stream, videoId: videoId)
         ToastManager.shared.showLoading("Downloading…")
         Task {
-            await downloads.download(videoId: videoId, title: r.title, artist: r.artist, thumbnail: r.thumbnail, duration: r.duration, audioUrl: r.audioUrl, videoUrl: r.url)
-            ToastManager.shared.showSuccess(downloads.isDownloaded(videoId) ? "Downloaded" : "Download Failed")
+            await downloads.download(videoId: videoId, title: r.title, artist: r.artist, thumbnail: r.thumbnail,
+                                     duration: r.duration, source: DownloadLogic.source(from: stream))
+            if downloads.isDownloaded(videoId) { ToastManager.shared.showSuccess("Downloaded") } else { ToastManager.shared.showError("Download Failed") }
         }
     }
 }

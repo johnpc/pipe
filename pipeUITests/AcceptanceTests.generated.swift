@@ -131,6 +131,10 @@ final class DownloadsFeatureTests: AcceptanceTests {
         runScenario(feature: "downloads.feature", scenario: "Downloads screen shows storage used")
     }
 
+    func test_A_video_that_offers_only_WebM_audio_cannot_be_downloaded() {
+        runScenario(feature: "downloads.feature", scenario: "A video that offers only WebM audio cannot be downloaded")
+    }
+
 }
 
 
@@ -345,6 +349,20 @@ final class RecentsFeatureTests: AcceptanceTests {
 
     func test_Playing_a_video_records_it_in_Recents() {
         runScenario(feature: "recents.feature", scenario: "Playing a video records it in Recents")
+    }
+
+}
+
+
+/// Resuming after a long pause
+final class ResumeAfterPauseFeatureTests: AcceptanceTests {
+
+    func test_Play_after_a_long_pause_reloads_the_stream_and_continues_where_it_stopped() {
+        runScenario(feature: "resume_after_pause.feature", scenario: "Play after a long pause reloads the stream and continues where it stopped")
+    }
+
+    func test_A_stream_that_stops_sending_data_is_reloaded_and_then_reported__never_buffered_forever() {
+        runScenario(feature: "resume_after_pause.feature", scenario: "A stream that stops sending data is reloaded and then reported, never buffered forever")
     }
 
 }

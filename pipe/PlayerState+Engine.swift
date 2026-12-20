@@ -63,7 +63,10 @@ extension PlayerState {
         currentTitle = item.title
         currentArtist = item.artist
         currentThumbnail = item.thumbnail
-        currentTime = 0
+        // A carried position (a reload at the same place, a chapter jump) shows
+        // at once rather than flashing 0:00 while the stream is prepared.
+        currentTime = lifecycle.startAt ?? 0
+        pausedAt = nil
         // Seed duration from the Piped-reported length so the lock screen shows a
         // total time (and a working progress bar) immediately, instead of a blank
         // until AVPlayer loads its own duration on the first progress tick.

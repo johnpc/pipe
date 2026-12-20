@@ -19,4 +19,25 @@ struct AudioSessionPolicyTests {
         #expect(AudioSessionPolicy.shouldPauseOnRouteChange(reasonRawValue: unplugged) == true)
         #expect(AudioSessionPolicy.shouldPauseOnRouteChange(reasonRawValue: newDevice) == false)
     }
+
+    @Test func interruptionReasonsAreNamed() {
+        #expect(AudioSessionPolicy.interruptionReasonName(nil) == "none")
+        #expect(AudioSessionPolicy.interruptionReasonName(AVAudioSession.InterruptionReason.default.rawValue) == "default")
+        #expect(AudioSessionPolicy.interruptionReasonName(AVAudioSession.InterruptionReason.builtInMicMuted.rawValue) == "builtInMicMuted")
+        #expect(AudioSessionPolicy.interruptionReasonName(AVAudioSession.InterruptionReason.routeDisconnected.rawValue) == "routeDisconnected")
+        #expect(AudioSessionPolicy.interruptionReasonName(1) == "appWasSuspended")
+        #expect(AudioSessionPolicy.interruptionReasonName(99) == "other(99)")
+    }
+
+    @Test func routeChangeReasonsAreNamed() {
+        #expect(AudioSessionPolicy.routeChangeReasonName(AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue) == "oldDeviceUnavailable")
+        #expect(AudioSessionPolicy.routeChangeReasonName(AVAudioSession.RouteChangeReason.newDeviceAvailable.rawValue) == "newDeviceAvailable")
+        #expect(AudioSessionPolicy.routeChangeReasonName(AVAudioSession.RouteChangeReason.categoryChange.rawValue) == "categoryChange")
+        #expect(AudioSessionPolicy.routeChangeReasonName(AVAudioSession.RouteChangeReason.override.rawValue) == "override")
+        #expect(AudioSessionPolicy.routeChangeReasonName(AVAudioSession.RouteChangeReason.wakeFromSleep.rawValue) == "wakeFromSleep")
+        #expect(AudioSessionPolicy.routeChangeReasonName(AVAudioSession.RouteChangeReason.noSuitableRouteForCategory.rawValue) == "noSuitableRouteForCategory")
+        #expect(AudioSessionPolicy.routeChangeReasonName(AVAudioSession.RouteChangeReason.routeConfigurationChange.rawValue) == "routeConfigurationChange")
+        #expect(AudioSessionPolicy.routeChangeReasonName(AVAudioSession.RouteChangeReason.unknown.rawValue) == "unknown")
+        #expect(AudioSessionPolicy.routeChangeReasonName(99) == "other(99)")
+    }
 }

@@ -8,6 +8,8 @@ extension PlayerState {
     func apply(_ event: PlaybackLifecycle.Event) {
         let effects = lifecycle.apply(event)
         effects.forEach(perform)
+        // Watch for a quiet player exactly while the phase intends to play.
+        syncStallWatchdog()
     }
 
     private func perform(_ effect: PlaybackLifecycle.Effect) {

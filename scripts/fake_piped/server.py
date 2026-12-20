@@ -43,6 +43,7 @@ import re
 import shutil
 import sys
 import threading
+import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -151,7 +152,23 @@ def rewrite_images(node, thumb_url: str):
     return node
 
 
-def streams_for(fixtures: Fixtures, video_id: str, base: str):
+# Instance path prefix whose media answers but never sends a byte: what a
+# connection that died while the app was suspended looks like to AVPlayer,
+# which waits without ever raising an error. `/stall/streams/<id>` points the
+# direct tracks at `/media/stall/...`; HLS is withheld so the player takes the
+# direct path at once (the HLS master read has its own 60 s URLSession timeout).
+STALL_PREFIX = "/stall"
+STALL_SECONDS = 300
+
+
+def stalled_streams(doc: dict, base: str) -> dict:
+    doc["hls"] = ""
+    for track in doc["audioStreams"] + doc["videoStreams"]:
+        track["url"] = track["url"].replace(f"{base}/media/", f"{base}/media/stall/")
+    return doc
+
+
+def streams_for(fixtures: Fixtures, video_id: str, base: str, stall: bool = False):
     """The streams template personalised for `video_id`, playing our media."""
     doc = fixtures.load("streams") or {}
     video = fixtures.video(video_id)
@@ -178,10 +195,10 @@ def streams_for(fixtures: Fixtures, video_id: str, base: str):
     ]
     doc["subtitles"] = []
     doc["chapters"] = doc.get("chapters") or []
-    return doc
+    return stalled_streams(doc, base) if stall else doc
 
 
-def route(fixtures: Fixtures, path: str, query: str, base: str):
+def route(fixtures: Fixtures, path: str, query: str, base: str, stall: bool = False):
     """(status, json-serialisable body) for an API path, or None if not an API path."""
     qs = parse_qs(query)
     thumb = f"{base}/media/thumb.jpg"
@@ -216,7 +233,7 @@ def route(fixtures: Fixtures, path: str, query: str, base: str):
         video_id = unquote(path[len("/streams/"):])
         if not video_id:
             return 404, {"error": "NotFound", "message": "missing video id"}
-        return 200, streams_for(fixtures, video_id, base)
+        return 200, streams_for(fixtures, video_id, base, stall=stall)
     return None
 
 
@@ -238,9 +255,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self, head_only=False):
         parsed = urlparse(self.path)
-        if parsed.path.startswith("/media/"):
-            return self.serve_media(parsed.path[len("/media/"):], head_only)
-        routed = route(self.fixtures, parsed.path, parsed.query, self.base())
+        path, stall = parsed.path, False
+        if path == STALL_PREFIX or path.startswith(STALL_PREFIX + "/"):
+            path, stall = path[len(STALL_PREFIX):] or "/", True
+        if path.startswith("/media/stall/"):
+            return self.stall_media(head_only)
+        if path.startswith("/media/"):
+            return self.serve_media(path[len("/media/"):], head_only)
+        routed = route(self.fixtures, path, parsed.query, self.base(), stall=stall)
         if routed is None:
             return self.send_json(404, {"error": "NotFound", "message": parsed.path}, head_only)
         status, body = routed
@@ -255,6 +277,24 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         if not head_only:
             self.wfile.write(data)
+
+    def stall_media(self, head_only=False):
+        """Answer like a media file, then send nothing until the client gives up."""
+        self.send_response(200)
+        self.send_header("Content-Type", "audio/mp4")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(10_000_000))
+        self.end_headers()
+        if head_only:
+            return
+        deadline = time.monotonic() + STALL_SECONDS
+        while time.monotonic() < deadline:
+            time.sleep(0.5)
+            try:
+                self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                return
+        self.close_connection = True
 
     def serve_media(self, rel: str, head_only=False):
         target = (self.media / unquote(rel)).resolve()

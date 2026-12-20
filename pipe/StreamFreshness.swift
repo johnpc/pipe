@@ -40,3 +40,26 @@ extension StreamFreshness {
         }
     }
 }
+
+extension StreamFreshness {
+    /// A pause at least this long makes Play rebuild the item from a fresh URL
+    /// instead of trusting the paused player. iOS suspends the app soon after
+    /// its audio stops; the connection behind the old `AVPlayer` dies with it,
+    /// and `play()` on that player can sit silent with no error to recover
+    /// from. Minutes, not hours: a re-resolve is one request, and the position
+    /// is kept, so refreshing a little too eagerly costs nothing audible.
+    static let resumeRefreshAfter: TimeInterval = 600  // 10 minutes
+
+    /// Whether Play on a paused item should re-resolve first: the stored URL
+    /// has aged past `maxAge`, or the pause itself lasted `threshold` or more.
+    /// Local files never need it. A pause of unknown length (`pausedAt` nil —
+    /// e.g. a queue restored at launch, which has no player to resume anyway)
+    /// does not count on its own.
+    static func shouldRefreshOnResume(resolvedAt: Date?, pausedAt: Date?, now: Date, isLocal: Bool,
+                                      threshold: TimeInterval = resumeRefreshAfter) -> Bool {
+        if isLocal { return false }
+        if needsRefresh(resolvedAt: resolvedAt, now: now, isLocal: false) { return true }
+        guard let pausedAt else { return false }
+        return now.timeIntervalSince(pausedAt) >= threshold
+    }
+}

@@ -255,7 +255,7 @@ final class ViewRenderTests: XCTestCase {
     func testRenderDownloadsViewWithItems() async {
         let (p, _, _) = makeStores()
         let d = makeDownloads()
-        await d.download(videoId: "v1", title: "Downloaded One", artist: "A", thumbnail: "t", duration: 60, audioUrl: "https://x/a", videoUrl: "")
+        await d.download(videoId: "v1", title: "Downloaded One", artist: "A", thumbnail: "t", duration: 60, source: DownloadSource(url: "https://x/a", ext: "m4a"))
         render(NavigationStack { DownloadsView(player: p, downloads: d) })
     }
 

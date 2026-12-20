@@ -313,6 +313,45 @@ struct PlaybackLifecycleTests {
         #expect(l.phase.isFailed)
     }
 
+    // MARK: Stalls (the watchdog's event)
+
+    @Test func aStallReResolvesFromWhereItWentQuiet() {
+        var l = loaded()
+        #expect(l.apply(.stalled(item: a, at: 42, isLocal: false)) == [.beginHold, .resolve(a, generation: 2)])
+        #expect(l.phase == .resolving)
+        #expect(l.startAt == 42)
+        #expect(l.loadFailures == 1)   // shares the load-failure budget
+    }
+
+    @Test func aStallAtTheStartKeepsNoPosition() {
+        var l = loaded()
+        _ = l.apply(.stalled(item: a, at: 0.5, isLocal: false))
+        #expect(l.startAt == nil)
+    }
+
+    @Test func aStallGivesUpOnTheSharedBudget() {
+        var l = loaded()
+        l.loadFailures = ItemFailurePolicy.maxRetries
+        let message = ItemFailurePolicy.failureMessage(title: "A", reason: ItemFailurePolicy.stalledReason)
+        #expect(l.apply(.stalled(item: a, at: 42, isLocal: false)) == [.surfaceError(message), .releaseHold("stalled")])
+        #expect(l.phase == .failed(message))
+    }
+
+    @Test func aStallWhileNotTryingToPlayIsIgnored() {
+        var l = loaded()
+        _ = l.apply(.pause)
+        #expect(l.apply(.stalled(item: a, at: 42, isLocal: false)) == [])
+        #expect(l.phase == .paused)
+        var idle = PlaybackLifecycle()
+        #expect(idle.apply(.stalled(item: a, at: 42, isLocal: false)) == [])
+    }
+
+    @Test func aStalledLocalFileGivesUpAtOnce() {
+        var l = loaded()
+        _ = l.apply(.stalled(item: a, at: 42, isLocal: true))
+        #expect(l.phase.isFailed)
+    }
+
     @Test func readyClearsTheLoadFailureBudget() {
         var l = loaded()
         l.loadFailures = 1

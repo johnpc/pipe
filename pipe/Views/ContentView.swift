@@ -27,6 +27,13 @@ struct ContentView: View {
             // — otherwise it only ever lands in the on-device buffer.
             player.syncDiagnosticsUpload(enabled: settings.diagnosticsUpload)
             player.logSessionStart(instance: settings.instanceURL)
+            // Debug builds driven from the host start playing on their own
+            // (see `DebugLaunch`); a Release build never does.
+            switch DebugLaunch.autoplay() {
+            case .restoredQueue?: player.resume()
+            case .video(let id)?: Task { await Playback.run(videoId: id, action: .play, player: player) }
+            case nil: break
+            }
         }
         .onChange(of: settings.diagnosticsUpload) { _, on in
             player.syncDiagnosticsUpload(enabled: on)
