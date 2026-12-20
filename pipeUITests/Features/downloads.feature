@@ -25,3 +25,11 @@ Feature: Offline Downloads
     When I tap the download button
     And I open the Downloads screen from the Feed
     Then I should see the storage used
+
+  # AVFoundation plays a local file by its extension and cannot play WebM at
+  # all, so a video whose only tracks are WebM has nothing worth saving.
+  @webm-streams
+  Scenario: A video that offers only WebM audio cannot be downloaded
+    Given I have searched for "MrBeast"
+    When I download the first result from its context menu
+    Then I should see "Download Failed"

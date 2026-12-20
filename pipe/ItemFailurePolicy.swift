@@ -16,6 +16,9 @@ enum ItemFailurePolicy {
     /// enough to clear an intermittent bad mint; beyond that the video itself is
     /// unavailable and retrying just spins.
     static let maxRetries = 2
+    /// Reason shown when the stall watchdog exhausts the budget: the player
+    /// waited with nothing arriving (see `StallWatchdogPolicy`).
+    static let stalledReason = "the stream stopped responding"
 
     enum Outcome: Equatable {
         /// Re-resolve the stream URL from the videoId and try again.

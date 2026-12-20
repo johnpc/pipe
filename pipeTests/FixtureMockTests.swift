@@ -176,7 +176,32 @@ struct FixtureMockTests {
 
     @Test func downArgumentIsDistinctFromOtherFlags() {
         #expect(MockMode.downArgument == "--uitest-down-instance")
-        #expect(Set([MockMode.failArgument, MockMode.errorArgument, MockMode.downArgument]).count == 3)
+        #expect(Set([MockMode.failArgument, MockMode.errorArgument, MockMode.downArgument, MockMode.webmArgument]).count == 4)
+    }
+
+    @Test func webmFlagSelectsTheWebMOnlyMode() {
+        #expect(FixtureURLProtocol.StreamMode.from(arguments: ["--uitest-mock", "--uitest-webm-streams"]) == .webmOnly)
+    }
+
+    @Test func webmOnlyRewriteLeavesNothingAVFoundationCanDownload() throws {
+        let template = Data(#"{"title":"T","audioStreams":[{"url":"a","bitrate":1,"mimeType":"audio/mp4"}],"videoStreams":[{"url":"v","quality":"360p","mimeType":"video/mp4","videoOnly":false}]}"#.utf8)
+        let rewritten = FixtureURLProtocol.webmOnly(template)
+        let object = try #require(try JSONSerialization.jsonObject(with: rewritten) as? [String: Any])
+        let audio = try #require(object["audioStreams"] as? [[String: Any]])
+        let video = try #require(object["videoStreams"] as? [[String: Any]])
+        #expect(audio.first?["mimeType"] as? String == "audio/webm")
+        #expect(video.first?["videoOnly"] as? Bool == true)
+        #expect(object["title"] as? String == "T")
+        // Malformed input passes through untouched.
+        #expect(FixtureURLProtocol.webmOnly(Data("nope".utf8)) == Data("nope".utf8))
+    }
+
+    @Test func resumeThresholdOverrideNeedsAUITestLaunch() {
+        #expect(MockMode.resumeThresholdOverride(["--uitest-mock", "--uitest-resume-threshold", "0"]) == 0)
+        #expect(MockMode.resumeThresholdOverride(["--uitest-instance", "http://x", "--uitest-resume-threshold", "2.5"]) == 2.5)
+        #expect(MockMode.resumeThresholdOverride(["--uitest-resume-threshold", "0"]) == nil)   // not a UI-test launch
+        #expect(MockMode.resumeThresholdOverride(["--uitest-mock", "--uitest-resume-threshold", "soon"]) == nil)
+        #expect(MockMode.resumeThresholdOverride(["--uitest-mock"]) == nil)
     }
 
     @Test func protocolServesInjectedFixtureData() async throws {

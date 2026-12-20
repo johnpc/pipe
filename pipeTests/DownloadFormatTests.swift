@@ -31,8 +31,8 @@ struct DownloadStorageTests {
         let store = DownloadStore(defaults: defaults, directory: dir) { _, dest, _ in
             try Data(repeating: 0, count: 1024).write(to: dest)  // 1 KB each
         }
-        await store.download(videoId: "a", title: "A", artist: "x", thumbnail: "", duration: 1, audioUrl: "https://x/a", videoUrl: "")
-        await store.download(videoId: "b", title: "B", artist: "x", thumbnail: "", duration: 1, audioUrl: "https://x/b", videoUrl: "")
+        await store.download(videoId: "a", title: "A", artist: "x", thumbnail: "", duration: 1, source: DownloadSource(url: "https://x/a", ext: "m4a"))
+        await store.download(videoId: "b", title: "B", artist: "x", thumbnail: "", duration: 1, source: DownloadSource(url: "https://x/b", ext: "m4a"))
         #expect(store.totalStorageBytes() == 2048)
     }
 

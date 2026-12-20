@@ -20,7 +20,8 @@ assigns them.
 ```
 idle ─load(refresh)─▶ resolving ─resolved / resolveFailed─▶ loading ─playerStarted─▶ buffering ─status(.playing)─▶ playing
   ▲                      ▲                                                                                      │   ▲
-  │                      │  ended(premature, budget left) / loadFailed(budget left): resolve(item, gen+1)      │   │
+  │                      │  ended(premature, budget left) / loadFailed(budget left) / stalled(budget left)     │   │
+  │                      │      : resolve(item, gen+1)                                                          │   │
   │                      └────────────────────────────────────────────────────────────────────────────────────┘   │
   │   loadFailed(budget spent) / unplayable ──▶ failed ──resume (PlayerState: load(force refresh)) …               │
   │   status(.paused) / pause / receiver(.paused) ──▶ paused ──resume─────────────────────────────────────────────┘
@@ -44,9 +45,10 @@ idle ─load(refresh)─▶ resolving ─resolved / resolveFailed─▶ loading 
 | `receiver(state)` | casting, not idle/failed | `playing` / `paused` / `buffering` | — (`idle` is not mirrored; the finish arrives as `ended`) |
 | `ready` | any | same | clears the load-failure budget |
 | `pause` | not idle | `paused` | `releaseHold("pause")` |
-| `resume` | paused | `playing` | — (`PlayerState.resume` handles `failed` → force refresh, and `player == nil` → load) |
+| `resume` | paused | `playing` | — (`PlayerState.resume` handles `failed` → force refresh, `player == nil` → load, and a long pause or aged URL → `startAt(currentTime)` + load(force refresh): `StreamFreshness.shouldRefreshOnResume`) |
 | `ended(item, reached, expected)` | playing | same / `resolving` | `EndOfItemPolicy`: finished or budget spent → `advance`; premature → `startAt = reached`, gen+1, `beginHold`, `resolve(item, gen)` |
 | `loadFailed(item, reason, isLocal)` | any | `resolving` / `failed(msg)` | `ItemFailurePolicy`: retry → gen+1, `beginHold`, `resolve(item, gen)`; give up → `surfaceError`, `releaseHold("gave up")` |
+| `stalled(item, at, isLocal)` | intends to play | `resolving` / `failed(msg)` | the watchdog's event (`PlayerState+Watchdog`, `StallWatchdogPolicy`): same `ItemFailurePolicy` budget as `loadFailed`, but `startAt = at` so the reload resumes where the stream went quiet; give up → `surfaceError("… the stream stopped responding")`, `releaseHold("stalled")`. Ignored while paused/idle/failed |
 | `restored` | idle | `paused` | — |
 | `stop` | any | `idle` | gen+1 (in-flight work is dropped); `releaseHold("stop")`; forgets the item, budgets, start position |
 
@@ -65,9 +67,15 @@ retry with a fresh URL.
 
 Leaf policies it composes (each pure and unit-tested on its own):
 `StreamFreshness` + `RefreshMode` (is a URL stale; `.ifStale` / `.force` /
-`.never` — replaces the old `resolvedAt = nil` trick), `EndOfItemPolicy`
-(premature end vs genuine finish), `ItemFailurePolicy` (retry budget + user copy),
-`NextItemPrefetchPolicy` (when to refresh the next item's URL).
+`.never` — replaces the old `resolvedAt = nil` trick; `shouldRefreshOnResume`
+adds "paused ≥ 10 min", since the paused player's connection dies when iOS
+suspends the app), `EndOfItemPolicy` (premature end vs genuine finish),
+`ItemFailurePolicy` (retry budget + user copy), `NextItemPrefetchPolicy` (when
+to refresh the next item's URL), `StallWatchdogPolicy` (a player that intends
+to play but has had no progress — playhead or buffered range — for 20 s while
+the engine says it is buffering, or 5 s while it is not, is reloaded via
+`stalled`; `PlayerState+Watchdog` samples every 5 s while the phase intends to
+play and stops as soon as the engine reports playing).
 
 Still outside the reducer, on purpose: `ItemTransition` (the UIKit background
 task the `beginHold` / `releaseHold` effects drive) and `castLoadedVideoId`
@@ -158,7 +166,15 @@ are genuinely independent (both can be armed), so two values is the honest model
 ## 11. Audio session — `wasPlayingBeforeInterruption` + `AudioSessionPolicy`
 
 Interruption began/ended and route changes are decided by the pure
-`AudioSessionPolicy`; the one remembered bit is whether to resume.
+`AudioSessionPolicy`; the one remembered bit is whether to resume. Every event
+is logged with its reason by name (`interruptionReasonName`,
+`routeChangeReasonName`): a Bluetooth drop arrives as an interruption with
+reason `routeDisconnected` that never gets its `.ended`, so nothing waits for
+one — `.began` pauses at once and the user's next Play resumes (or, after a
+long pause, rebuilds). A media-services reset drops the dead `AVPlayer` and
+moves to `paused`, so the next Play takes the "no player" path and rebuilds.
+Remote commands (`PlayerState+RemoteCommands`) are logged on receipt under
+`remote` with the phase they found.
 
 ## Test backends (not app state, but state the tests rely on)
 

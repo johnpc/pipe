@@ -20,7 +20,7 @@ struct DownloadStoreTests {
 
     @Test func downloadRecordsItemAndWritesFile() async {
         let (store, _) = makeStore()
-        await store.download(videoId: "v", title: "T", artist: "A", thumbnail: "th", duration: 10, audioUrl: "https://x/a.m4a", videoUrl: "")
+        await store.download(videoId: "v", title: "T", artist: "A", thumbnail: "th", duration: 10, source: DownloadSource(url: "https://x/a.m4a", ext: "m4a"))
         #expect(store.isDownloaded("v"))
         #expect(store.items.first?.videoId == "v")
         #expect(store.localURLString(for: "v") != nil)
@@ -34,7 +34,7 @@ struct DownloadStoreTests {
             onProgress(0.25); onProgress(0.5); onProgress(1.0)
             try "media".data(using: .utf8)!.write(to: dest)
         }
-        await store.download(videoId: "v", title: "T", artist: "A", thumbnail: "", duration: 1, audioUrl: "https://x/a", videoUrl: "")
+        await store.download(videoId: "v", title: "T", artist: "A", thumbnail: "", duration: 1, source: DownloadSource(url: "https://x/a", ext: "m4a"))
         // Recorded as downloaded, and progress is cleared once finished.
         #expect(store.isDownloaded("v"))
         #expect(store.downloading["v"] == nil)
@@ -43,27 +43,27 @@ struct DownloadStoreTests {
 
     @Test func downloadIsIdempotent() async {
         let (store, _) = makeStore()
-        await store.download(videoId: "v", title: "T", artist: "A", thumbnail: "", duration: 10, audioUrl: "https://x/a", videoUrl: "")
-        await store.download(videoId: "v", title: "T", artist: "A", thumbnail: "", duration: 10, audioUrl: "https://x/a", videoUrl: "")
+        await store.download(videoId: "v", title: "T", artist: "A", thumbnail: "", duration: 10, source: DownloadSource(url: "https://x/a", ext: "m4a"))
+        await store.download(videoId: "v", title: "T", artist: "A", thumbnail: "", duration: 10, source: DownloadSource(url: "https://x/a", ext: "m4a"))
         #expect(store.items.count == 1)
     }
 
     @Test func downloadNoOpWithoutUsableURL() async {
         let (store, _) = makeStore()
-        await store.download(videoId: "v", title: "T", artist: "A", thumbnail: "", duration: 10, audioUrl: "", videoUrl: "")
+        await store.download(videoId: "v", title: "T", artist: "A", thumbnail: "", duration: 10, source: nil)
         #expect(store.isDownloaded("v") == false)
     }
 
     @Test func failedDownloadRecordsNothing() async {
         let (store, _) = makeStore(failing: true)
-        await store.download(videoId: "v", title: "T", artist: "A", thumbnail: "", duration: 10, audioUrl: "https://x/a", videoUrl: "")
+        await store.download(videoId: "v", title: "T", artist: "A", thumbnail: "", duration: 10, source: DownloadSource(url: "https://x/a", ext: "m4a"))
         #expect(store.isDownloaded("v") == false)
         #expect(store.localURLString(for: "v") == nil)
     }
 
     @Test func removeDeletesEntryAndFile() async {
         let (store, _) = makeStore()
-        await store.download(videoId: "v", title: "T", artist: "A", thumbnail: "", duration: 10, audioUrl: "https://x/a", videoUrl: "")
+        await store.download(videoId: "v", title: "T", artist: "A", thumbnail: "", duration: 10, source: DownloadSource(url: "https://x/a", ext: "m4a"))
         let url = store.localURLString(for: "v")!
         store.remove(videoId: "v")
         #expect(store.isDownloaded("v") == false)
@@ -72,8 +72,8 @@ struct DownloadStoreTests {
 
     @Test func removeAtOffsets() async {
         let (store, _) = makeStore()
-        await store.download(videoId: "a", title: "A", artist: "x", thumbnail: "", duration: 1, audioUrl: "https://x/a", videoUrl: "")
-        await store.download(videoId: "b", title: "B", artist: "x", thumbnail: "", duration: 1, audioUrl: "https://x/b", videoUrl: "")
+        await store.download(videoId: "a", title: "A", artist: "x", thumbnail: "", duration: 1, source: DownloadSource(url: "https://x/a", ext: "m4a"))
+        await store.download(videoId: "b", title: "B", artist: "x", thumbnail: "", duration: 1, source: DownloadSource(url: "https://x/b", ext: "m4a"))
         // items are [b, a]; remove index 0 (b)
         store.remove(at: IndexSet(integer: 0))
         #expect(store.items.map(\.videoId) == ["a"])
@@ -84,9 +84,17 @@ struct DownloadStoreTests {
         let defaults = UserDefaults(suiteName: "dlp-\(UUID().uuidString)")!
         let writer: DownloadOperation = { _, dest, _ in try "m".data(using: .utf8)!.write(to: dest) }
         let s1 = DownloadStore(defaults: defaults, directory: dir, downloader: writer)
-        await s1.download(videoId: "v", title: "T", artist: "A", thumbnail: "", duration: 1, audioUrl: "https://x/a", videoUrl: "")
+        await s1.download(videoId: "v", title: "T", artist: "A", thumbnail: "", duration: 1, source: DownloadSource(url: "https://x/a", ext: "m4a"))
         let s2 = DownloadStore(defaults: defaults, directory: dir, downloader: writer)
         #expect(s2.isDownloaded("v"))
+    }
+
+    @Test func fileTakesTheSourceExtension() async {
+        // AVFoundation opens a local file by its extension, so it must match the bytes.
+        let (store, _) = makeStore()
+        await store.download(videoId: "v", title: "T", artist: "A", thumbnail: "", duration: 1, source: DownloadSource(url: "https://x/v.mp4", ext: "mp4"))
+        #expect(store.items.first?.fileName == "dl_v.mp4")
+        #expect(store.localURLString(for: "v")?.hasSuffix(".mp4") == true)
     }
 
     @Test func localURLStringNilForUnknown() {

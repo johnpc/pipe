@@ -12,6 +12,7 @@ import AVFoundation
 ///       ended(premature) / loadFailed(budget left) ──────── resolve(item, generation) ◀────────────────────────────────┤
 ///       loadFailed(budget spent) / unplayable ──▶ failed ─resume (PlayerState: load again)         pause / status(.paused) ──▶ paused
 ///       ended(finished | budget spent) ──▶ advance (next item loads, or stop ──▶ idle)
+///       stalled(budget left) ──▶ resolve from the stalled position; stalled(budget spent) ──▶ failed
 ///
 /// Leaf decisions reuse `EndOfItemPolicy` and `ItemFailurePolicy`, which stay
 /// unit-tested on their own.
@@ -67,6 +68,9 @@ struct PlaybackLifecycle: Equatable {
         case ended(item: QueueItem?, reached: Double, expected: Double?)
         /// The item failed to load (`AVPlayerItem.status == .failed`).
         case loadFailed(item: QueueItem, reason: String, isLocal: Bool)
+        /// The player intends to play but nothing has arrived for too long
+        /// (see `StallWatchdogPolicy`); `at` is the position to resume from.
+        case stalled(item: QueueItem, at: Double, isLocal: Bool)
         /// A queue was restored at launch: an item is selected, nothing plays.
         case restored
         case stop
@@ -116,6 +120,8 @@ struct PlaybackLifecycle: Equatable {
             return ended(item, reached: reached, expected: expected)
         case let .loadFailed(item, reason, isLocal):
             return loadFailed(item, reason: reason, isLocal: isLocal)
+        case let .stalled(item, at, isLocal):
+            return stalled(item, at: at, isLocal: isLocal)
         case .playerStarted, .ready, .pause, .resume, .restored, .stop:
             return transport(event)
         }
@@ -247,6 +253,22 @@ struct PlaybackLifecycle: Equatable {
         case .giveUp:
             loadFailures = 0
             return fail(ItemFailurePolicy.failureMessage(title: item.title, reason: reason), holdReason: "gave up")
+        }
+    }
+
+    /// A stall is a load failure the player never reports: same retry budget
+    /// and the same give-up, but the position is kept — audio may well have
+    /// played before the stream went quiet. Ignored once the item is no longer
+    /// trying to play (paused, stopped, or already failed).
+    private mutating func stalled(_ item: QueueItem, at position: Double, isLocal: Bool) -> [Effect] {
+        guard phase.intendsToPlay else { return [] }
+        switch ItemFailurePolicy.outcome(retries: loadFailures, isLocal: isLocal) {
+        case .retry:
+            loadFailures += 1
+            return retry(item, from: position > 1 ? position : nil)
+        case .giveUp:
+            loadFailures = 0
+            return fail(ItemFailurePolicy.failureMessage(title: item.title, reason: ItemFailurePolicy.stalledReason), holdReason: "stalled")
         }
     }
 

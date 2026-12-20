@@ -124,6 +124,16 @@ enum StepDefinitions {
             XCTAssertTrue(waitUntil(long * 2) { (button.value as? String) == expected },
                           "Player should report \(expected); it reports \(String(describing: button.value))")
         }
+        // Same, with its own budget — for outcomes that take a while by design
+        // (the stall watchdog's reload budget, twice, before it reports).
+        r.define("the player should report \"(.+)\" within (\\d+) seconds") { w in
+            let expected = w.capture(0)
+            let budget = TimeInterval(w.capture(1)) ?? long
+            let button = w.app.buttons["miniPlayPauseButton"]
+            XCTAssertTrue(button.waitForExistence(timeout: long))
+            XCTAssertTrue(waitUntil(budget) { (button.value as? String) == expected },
+                          "Player should report \(expected) within \(Int(budget))s; it reports \(String(describing: button.value))")
+        }
         r.define("the mini player status should say \"(.+)\"") { w in
             let status = w.app.staticTexts["miniPlayerStatus"]
             let expected = w.capture()
@@ -501,6 +511,29 @@ enum StepDefinitions {
             let resume = w.app.buttons["playPauseButton"]
             XCTAssertTrue(resume.waitForExistence(timeout: long))
             XCTAssertEqual(resume.label, "Play", "Pausing should leave the player paused")
+        }
+        r.define("I tap play") { w in
+            let button = w.app.buttons["playPauseButton"]
+            XCTAssertTrue(button.waitForExistence(timeout: long), "Play/pause control should be present")
+            XCTAssertEqual(button.label, "Play", "Resuming needs a paused player")
+            button.tap()
+        }
+        // After a resume, the clock must advance past the target without ever
+        // dropping below it: a reload that restarted from 0:00 would show lower
+        // readings for seconds, so every sample is checked, not just the last.
+        r.define("the playback position should continue from (\\d+:\\d\\d)") { w in
+            let floor = seconds(w.capture())
+            let clock = w.app.staticTexts["elapsedTime"]
+            XCTAssertTrue(clock.waitForExistence(timeout: long))
+            var lowest = Double.greatestFiniteMagnitude
+            let advanced = waitUntil(long * 2) {
+                guard clock.exists else { return false }
+                let now = seconds(clock.label)
+                lowest = min(lowest, now)
+                return now > floor + 1
+            }
+            XCTAssertTrue(advanced, "Position should advance past \(floor)s; clock shows \(clock.exists ? clock.label : "nothing")")
+            XCTAssertGreaterThanOrEqual(lowest, floor, "Position fell to \(lowest)s after resuming: playback restarted instead of continuing")
         }
         r.define("the control should switch to \"(.+)\"") { w in
             XCTAssertTrue(w.app.buttons[w.capture()].waitForExistence(timeout: short),

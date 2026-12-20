@@ -92,3 +92,45 @@ struct StreamReresolveTests {
         #expect(result == nil)
     }
 }
+
+struct ResumeRefreshPolicyTests {
+    private let now = Date(timeIntervalSince1970: 100_000)
+    private let freshURL = Date(timeIntervalSince1970: 100_000 - 60)
+
+    @Test func shortPauseOnAFreshURLResumesThePlayer() {
+        let pausedAt = now.addingTimeInterval(-30)
+        #expect(StreamFreshness.shouldRefreshOnResume(resolvedAt: freshURL, pausedAt: pausedAt, now: now, isLocal: false) == false)
+    }
+
+    @Test func longPauseRebuildsEvenWhenTheURLIsFresh() {
+        // The connection behind the paused player is what dies, not the URL.
+        let pausedAt = now.addingTimeInterval(-StreamFreshness.resumeRefreshAfter)
+        #expect(StreamFreshness.shouldRefreshOnResume(resolvedAt: freshURL, pausedAt: pausedAt, now: now, isLocal: false) == true)
+    }
+
+    @Test func agedURLRebuildsEvenAfterAShortPause() {
+        let old = now.addingTimeInterval(-(StreamFreshness.maxAge + 1))
+        let pausedAt = now.addingTimeInterval(-5)
+        #expect(StreamFreshness.shouldRefreshOnResume(resolvedAt: old, pausedAt: pausedAt, now: now, isLocal: false) == true)
+    }
+
+    @Test func unknownPauseLengthDoesNotCountOnItsOwn() {
+        #expect(StreamFreshness.shouldRefreshOnResume(resolvedAt: freshURL, pausedAt: nil, now: now, isLocal: false) == false)
+    }
+
+    @Test func localFilesNeverRebuild() {
+        let pausedAt = now.addingTimeInterval(-100_000)
+        #expect(StreamFreshness.shouldRefreshOnResume(resolvedAt: nil, pausedAt: pausedAt, now: now, isLocal: true) == false)
+    }
+
+    @Test func thresholdIsInjectable() {
+        // UI tests pass 0 so every pause counts as long.
+        let pausedAt = now.addingTimeInterval(-1)
+        #expect(StreamFreshness.shouldRefreshOnResume(resolvedAt: freshURL, pausedAt: pausedAt, now: now, isLocal: false, threshold: 0) == true)
+        #expect(StreamFreshness.shouldRefreshOnResume(resolvedAt: freshURL, pausedAt: pausedAt, now: now, isLocal: false, threshold: 2) == false)
+    }
+
+    @Test func defaultThresholdIsMinutesNotHours() {
+        #expect(StreamFreshness.resumeRefreshAfter == 600)
+    }
+}

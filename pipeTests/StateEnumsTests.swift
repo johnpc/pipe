@@ -58,7 +58,7 @@ struct DownloadStateStoreTests {
             try Data("x".utf8).write(to: dest)
         })
         #expect(store.state(for: "v") == .none)
-        await store.download(videoId: "v", title: "T", artist: "a", thumbnail: "", duration: 1, audioUrl: "https://x/a.m4a", videoUrl: "")
+        await store.download(videoId: "v", title: "T", artist: "a", thumbnail: "", duration: 1, source: DownloadSource(url: "https://x/a.m4a", ext: "m4a"))
         #expect(store.state(for: "v").isDownloaded)
         store.remove(videoId: "v")
         #expect(store.state(for: "v") == .none)

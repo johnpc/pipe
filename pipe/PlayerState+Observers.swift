@@ -48,6 +48,7 @@ extension PlayerState {
             case .readyToPlay:
                 Task { @MainActor in
                     self?.noteItemPlaying()
+                    self?.resumePendingSeek()
                     self?.applyHLSAudioSelection()
                 }
             default:

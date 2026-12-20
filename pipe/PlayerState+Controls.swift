@@ -22,19 +22,36 @@ extension PlayerState {
             return
         }
         guard currentIndex >= 0, currentIndex < queue.count else { return }
+        let item = queue[currentIndex]
+        defer { pausedAt = nil }
         // A failed item has a dead player: pressing play means "try again", so
         // start over with a fresh URL (the retry budget was reset at give-up).
         if phase.isFailed {
-            log.event("transport", "retry after failure", fields: ["videoId": queue[currentIndex].videoId])
-            playItem(queue[currentIndex], refresh: .force)
+            log.event("transport", "retry after failure", fields: ["videoId": item.videoId])
+            playItem(item, refresh: .force)
             return
         }
         // After a cold launch the queue is restored but no AVPlayer exists yet;
         // start the current item instead of a silent no-op.
         if player == nil {
-            playItem(queue[currentIndex])
+            playItem(item)
             return
         }
+        // A long pause (or an aged URL): the paused player's connection is
+        // likely dead, and play() on it is silent with no error to recover
+        // from. Rebuild from a fresh URL at the same position instead.
+        if needsRefreshOnResume(item) {
+            log.event("transport", "refresh on resume", fields: [
+                "at": String(Int(currentTime)),
+                "pausedFor": String(Int(pausedAt.map { Date().timeIntervalSince($0) } ?? -1)),
+            ])
+            if currentTime > 1 { apply(.startAt(currentTime)) }
+            playItem(item, refresh: .force)
+            return
+        }
+        // An interruption (a call, a lost route) may have left the session
+        // inactive; make sure it is ours again before asking for audio.
+        setupAudioSession()
         // Resume without waiting for AVPlayer's anti-stall buffer margin.
         player?.playImmediately(atRate: playbackSpeed)
         apply(.resume)
@@ -42,8 +59,17 @@ extension PlayerState {
         updateNowPlaying()
     }
 
+    /// Whether Play should re-resolve `item` rather than resume its player
+    /// (see `StreamFreshness.shouldRefreshOnResume`).
+    func needsRefreshOnResume(_ item: QueueItem, now: Date = Date()) -> Bool {
+        StreamFreshness.shouldRefreshOnResume(
+            resolvedAt: item.resolvedAt, pausedAt: pausedAt, now: now,
+            isLocal: downloads?.localURLString(for: item.videoId) != nil, threshold: resumeRefreshAfter)
+    }
+
     func pause() {
         if isCasting { cast?.pause() } else { player?.pause() }
+        pausedAt = Date()
         apply(.pause)
         log.event("transport", "pause", fields: ["at": String(Int(currentTime))])
         updateNowPlaying()

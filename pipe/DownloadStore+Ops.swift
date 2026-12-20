@@ -4,17 +4,17 @@ import Foundation
 extension DownloadStore {
 
     /// Download a video's media to disk and record it. No-op if already saved or
-    /// in progress, or if neither URL is usable.
+    /// in progress, or if there is nothing AVFoundation could play
+    /// (`DownloadLogic.source` returned nil). The file takes the source's
+    /// extension: AVFoundation opens a local file by its extension, not its bytes.
     func download(videoId: String, title: String, artist: String, thumbnail: String,
-                  duration: Int, audioUrl: String, videoUrl: String) async {
-        guard state(for: videoId) == .none,
-              let source = DownloadLogic.downloadURL(audioUrl: audioUrl, videoUrl: videoUrl),
-              let remote = URL(string: source) else { return }
+                  duration: Int, source: DownloadSource?) async {
+        guard state(for: videoId) == .none, let source, let remote = URL(string: source.url) else { return }
 
         downloading[videoId] = 0
         defer { downloading[videoId] = nil }
 
-        let fileName = DownloadLogic.fileName(for: videoId)
+        let fileName = DownloadLogic.fileName(for: videoId, ext: source.ext)
         let dest = directory.appendingPathComponent(fileName)
         do {
             try await downloader(remote, dest) { [weak self] fraction in

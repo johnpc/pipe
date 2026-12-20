@@ -48,6 +48,19 @@ class PlayerState: ObservableObject {
     var chaptersByVideo: [String: [Chapter]] = [:]  // chapters keyed by video id
     /// Whether playback was active when an interruption began (to decide resume).
     var wasPlayingBeforeInterruption = false
+    /// When the current pause began (user, lock screen, or an interruption);
+    /// nil while playing or once a new item starts. Decides whether Play must
+    /// rebuild from a fresh URL (`StreamFreshness.shouldRefreshOnResume`).
+    var pausedAt: Date?
+    /// Pause length after which Play re-resolves instead of trusting the
+    /// paused player. UI tests shorten it so "paused long enough" is reachable.
+    var resumeRefreshAfter: TimeInterval = MockMode.resumeThresholdOverride() ?? DebugLaunch.resumeThreshold()
+        ?? StreamFreshness.resumeRefreshAfter
+    /// Reloads an item whose player intends to play but has gone quiet (+Watchdog).
+    var stallWatchdog = StallWatchdog()
+    /// A start position whose seek has not landed yet (see `seekThenPlay`);
+    /// time reports below it are the pre-seek player and are ignored.
+    var seekingTo: Double?
     
     var player: AVPlayer?
     /// Serves the playlists of the composed (video mode) item now playing.

@@ -31,6 +31,17 @@ enum MockMode {
         value(after: fallbackArgument, in: args)
     }
 
+    /// `--uitest-resume-threshold <seconds>`: how long a pause must last before
+    /// Play re-resolves the item (`StreamFreshness.resumeRefreshAfter` is
+    /// minutes), so a scenario can make a two-second pause count as long.
+    /// Honored only on a UI-test launch.
+    static let resumeThresholdArgument = "--uitest-resume-threshold"
+
+    static func resumeThresholdOverride(_ args: [String] = ProcessInfo.processInfo.arguments) -> TimeInterval? {
+        guard isEnabled(args), let raw = value(after: resumeThresholdArgument, in: args) else { return nil }
+        return TimeInterval(raw)
+    }
+
     private static func value(after flag: String, in args: [String]) -> String? {
         guard let index = args.firstIndex(of: flag), index + 1 < args.count else { return nil }
         return args[index + 1]
@@ -48,6 +59,9 @@ enum MockMode {
     static let failArgument = "--uitest-fail-streams"
     static let errorArgument = "--uitest-error-streams"
     static let downArgument = "--uitest-down-instance"
+    /// `/streams/` offers only WebM audio and no muxed MP4: nothing AVFoundation
+    /// could play from disk, so a download is refused.
+    static let webmArgument = "--uitest-webm-streams"
 
     /// Activate only when the launch argument is present. Also honors flags that
     /// make `/streams/` requests fail (network error, for the Retry UI), return

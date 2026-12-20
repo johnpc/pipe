@@ -58,12 +58,17 @@ final class FixtureURLProtocol: URLProtocol {
         /// What the proxy in front of a dead instance returns — HTTP 502 with
         /// an HTML body — exercising the status-naming error toast.
         case instanceDown
+        /// The fixture with every audio track as WebM/Opus and no muxed MP4
+        /// video: nothing AVFoundation could play from disk, so a download is
+        /// refused (`DownloadLogic.source`).
+        case webmOnly
 
         /// The mode a UI-test launch asked for (first matching flag wins).
         static func from(arguments args: [String]) -> StreamMode {
             if args.contains(MockMode.failArgument) { return .networkFailure }
             if args.contains(MockMode.errorArgument) { return .pipedError }
             if args.contains(MockMode.downArgument) { return .instanceDown }
+            if args.contains(MockMode.webmArgument) { return .webmOnly }
             return .normal
         }
     }
@@ -84,7 +89,9 @@ final class FixtureURLProtocol: URLProtocol {
             client?.urlProtocol(self, didFailWithError: URLError(.fileDoesNotExist))
             return
         }
-        respond(url: url, status: 200, body: FixtureURLProtocol.personalized(data, for: url), contentType: "application/json")
+        var body = FixtureURLProtocol.personalized(data, for: url)
+        if url.path.hasPrefix("/streams/"), FixtureURLProtocol.streamMode == .webmOnly { body = FixtureURLProtocol.webmOnly(body) }
+        respond(url: url, status: 200, body: body, contentType: "application/json")
     }
 
     struct Canned: Equatable {
@@ -108,7 +115,7 @@ final class FixtureURLProtocol: URLProtocol {
         switch streamMode {
         case .pipedError: return Canned(status: 200, body: pipedErrorBody, contentType: "application/json")
         case .instanceDown: return Canned(status: 502, body: downBody, contentType: "text/html")
-        case .normal, .networkFailure:
+        case .normal, .networkFailure, .webmOnly:
             return premiereEnvelope(for: url).map { Canned(status: 500, body: $0, contentType: "application/json") }
         }
     }
@@ -125,6 +132,24 @@ final class FixtureURLProtocol: URLProtocol {
         guard let id = FixtureCatalog.videoId(fromStreamsPath: url.path),
               let video = FixtureCatalog.video(id, loader: loader) else { return data }
         return FixtureCatalog.personalize(data, for: video)
+    }
+
+    /// The streams document with every audio track relabelled WebM and every
+    /// video track marked video-only, so no MP4/M4A download source exists.
+    /// Pure, so the rewrite is unit-tested.
+    static func webmOnly(_ data: Data) -> Data {
+        guard var object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return data }
+        object["audioStreams"] = ((object["audioStreams"] as? [[String: Any]]) ?? []).map { track -> [String: Any] in
+            var copy = track
+            copy["mimeType"] = "audio/webm"
+            return copy
+        }
+        object["videoStreams"] = ((object["videoStreams"] as? [[String: Any]]) ?? []).map { track -> [String: Any] in
+            var copy = track
+            copy["videoOnly"] = true
+            return copy
+        }
+        return (try? JSONSerialization.data(withJSONObject: object)) ?? data
     }
 
     private func respond(url: URL, status: Int, body: Data, contentType: String) {
