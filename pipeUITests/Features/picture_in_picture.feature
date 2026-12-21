@@ -6,6 +6,9 @@ Feature: Picture in Picture
   # Note: PiP activation on backgrounding is an OS behavior that cannot be
   # driven in a simulator UI test; the PiP-eligibility decision is covered by
   # PiPLogicTests, and the PiP-capable surface is verified by the toggle below.
+  # A PiP window following the next item (each item is a new AVPlayer, and the
+  # sheet that hosted the surface may be gone) is covered by
+  # VideoSurfaceCoordinatorTests + PlayerStateVideoSurfaceTests.
   Scenario: Video mode presents a PiP-capable player
     Given a video is playing
     And I have opened the full player
