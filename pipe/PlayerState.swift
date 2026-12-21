@@ -26,7 +26,7 @@ class PlayerState: ObservableObject {
     @Published var playbackSpeed: Float = 1.0
     @Published var queue: [QueueItem] = []
     @Published var currentIndex: Int = -1
-    @Published var videoMode = false
+    @Published var videoMode = false { didSet { syncVideoSurface() } }
     /// Auto-skip SponsorBlock segments; on by default, persisted across launches.
     @Published var sponsorBlockEnabled = true { didSet { defaults.set(sponsorBlockEnabled, forKey: sponsorKey) } }
     @Published var sleepMinutesRemaining: Int?  // nil = no timer
@@ -62,7 +62,9 @@ class PlayerState: ObservableObject {
     /// time reports below it are the pre-seek player and are ignored.
     var seekingTo: Double?
     
-    var player: AVPlayer?
+    var player: AVPlayer? { didSet { syncVideoSurface() } }
+    /// Which player the inline video surface and any PiP window show (+VideoSurface).
+    lazy var videoSurface = VideoSurfaceCoordinator(log: log)
     /// Serves the playlists of the composed (video mode) item now playing.
     var composedLoader: HLSPlaylistLoader?
     /// Diagnostic logger (injectable so tests can capture emitted events).

@@ -65,7 +65,7 @@ struct FullPlayerSheet: View {
     @ViewBuilder
     private var header: some View {
         if PiPLogic.isEligible(videoMode: player.videoMode, hasPlayer: player.player != nil), let avPlayer = player.player {
-            PiPVideoPlayer(player: avPlayer, log: player.log)
+            PiPVideoPlayer(player: avPlayer, surface: player.videoSurface)
                 .frame(height: 200)
                 .cornerRadius(8)
                 .padding(.horizontal)

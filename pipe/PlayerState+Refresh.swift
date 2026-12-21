@@ -58,6 +58,7 @@ extension PlayerState {
         apply(.stop)
         teardownPlaybackObservers()
         releaseCurrentPlayer()
+        videoSurface.retire()
         teardownCast()
         currentTitle = nil
         currentArtist = nil

@@ -3,8 +3,8 @@ import Foundation
 import AVKit
 @testable import pipe
 
-/// Detaching the player from the on-screen video surface while backgrounded,
-/// so iOS doesn't pause the audio, and reattaching on return.
+/// The video surfaces (inline + PiP) follow the player the store is on; the
+/// inline one is emptied while backgrounded so iOS doesn't pause the audio.
 @MainActor
 struct VideoSurfaceCoordinatorTests {
     private let center = NotificationCenter()
@@ -40,6 +40,16 @@ struct VideoSurfaceCoordinatorTests {
         #expect(buffer.exportText().contains("[video] reattach"))
     }
 
+    @Test func aSwapWhileDetachedLandsOnReturn() {
+        let (coordinator, controller, _) = attached()
+        coordinator.didEnterBackground()
+        let next = AVPlayer()
+        coordinator.show(next)
+        #expect(controller.player == nil)  // still backgrounded: keep the surface empty
+        coordinator.willEnterForeground()
+        #expect(controller.player === next)
+    }
+
     @Test func pictureInPictureKeepsItsPlayerWhileBackgrounded() {
         let (coordinator, controller, player) = attached()
         coordinator.playerViewControllerWillStartPictureInPicture(controller)
@@ -52,6 +62,72 @@ struct VideoSurfaceCoordinatorTests {
         #expect(controller.player == nil)
         #expect(buffer.exportText().contains("[pip] start"))
         #expect(buffer.exportText().contains("[pip] stop"))
+    }
+
+    /// The bug: a new item is a new AVPlayer; the PiP window used to keep the
+    /// old one (frozen) because only the on-screen SwiftUI view fed it.
+    @Test func newItemFollowsIntoTheActivePiPWindow() {
+        let (coordinator, controller, _) = attached()
+        coordinator.playerViewControllerWillStartPictureInPicture(controller)
+        let next = AVPlayer()
+        coordinator.show(next)
+        #expect(controller.player === next)
+        #expect(buffer.exportText().contains("[video] swap pip=1"))
+    }
+
+    @Test func pipWindowRidesThroughTheGapBetweenItems() {
+        let (coordinator, controller, player) = attached()
+        coordinator.playerViewControllerWillStartPictureInPicture(controller)
+        coordinator.show(nil)  // old player released, next one not built yet
+        #expect(controller.player === player)
+        #expect(coordinator.player == nil)
+        let next = AVPlayer()
+        coordinator.show(next)
+        #expect(controller.player === next)
+    }
+
+    @Test func retireEmptiesThePiPWindowToo() {
+        let (coordinator, controller, _) = attached()
+        coordinator.playerViewControllerWillStartPictureInPicture(controller)
+        coordinator.retire()
+        #expect(controller.player == nil)
+        #expect(coordinator.player == nil)
+        #expect(buffer.exportText().contains("[video] retire pip=1"))
+    }
+
+    /// The sheet that hosted the PiP surface is dismissed and reopened: the
+    /// new inline surface and the floating window both show the current item.
+    @Test func pipWindowOutlivesItsDismissedSurface() {
+        let (coordinator, pipSurface, player) = attached()
+        coordinator.playerViewControllerWillStartPictureInPicture(pipSurface)
+        let reopened = AVPlayerViewController()
+        coordinator.attach(reopened, player: player)
+        #expect(reopened.player === player)
+        let next = AVPlayer()
+        coordinator.show(next)
+        #expect(pipSurface.player === next)
+        #expect(reopened.player === next)
+        coordinator.playerViewControllerDidStopPictureInPicture(reopened)  // not the PiP one: ignored
+        #expect(coordinator.isPiPActive)
+        coordinator.playerViewControllerDidStopPictureInPicture(pipSurface)
+        #expect(!coordinator.isPiPActive)
+    }
+
+    @Test func clearWithoutPiPEmptiesTheInlineSurface() {
+        let (coordinator, controller, _) = attached()
+        coordinator.show(nil)
+        #expect(controller.player == nil)
+        #expect(buffer.exportText().contains("[video] clear pip=0"))
+        coordinator.show(nil)  // unchanged: no second event
+        #expect(buffer.exportText().components(separatedBy: "[video] clear").count == 2)
+    }
+
+    @Test func aFailedPiPStartIsForgotten() {
+        let (coordinator, controller, _) = attached()
+        coordinator.playerViewControllerWillStartPictureInPicture(controller)
+        coordinator.playerViewController(controller, failedToStartPictureInPictureWithError: URLError(.unknown))
+        #expect(!coordinator.isPiPActive)
+        #expect(buffer.exportText().contains("[pip] failed"))
     }
 
     @Test func foregroundWithoutADetachIsANoop() {
@@ -68,9 +144,9 @@ struct VideoSurfaceCoordinatorTests {
         #expect(buffer.exportText().isEmpty)
     }
 
-    @Test func surfaceBuildsWithTheCoordinatorAsDelegate() {
-        let surface = PiPVideoPlayer(player: AVPlayer(), log: PlaybackLog(buffer: buffer))
-        let coordinator = surface.makeCoordinator()
-        #expect(coordinator.player == nil)
+    @Test func surfaceUsesTheSharedCoordinator() {
+        let coordinator = VideoSurfaceCoordinator(log: PlaybackLog(buffer: buffer), center: center)
+        let surface = PiPVideoPlayer(player: AVPlayer(), surface: coordinator)
+        #expect(surface.makeCoordinator() === coordinator)
     }
 }
