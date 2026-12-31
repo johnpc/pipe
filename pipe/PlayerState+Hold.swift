@@ -13,7 +13,12 @@ extension PlayerState {
         guard !transition.isHolding else { return }
         transition.onExpire = { [weak self] in self?.log.event("hold", "expired") }
         transition.beginHold()
-        if transition.isHolding { log.event("hold", "begin") }
+        guard transition.isHolding else { return }
+        log.event("hold", "begin")
+        // The app may be suspended the moment this hold lapses; get the trail
+        // that led here (heartbeats, the stall) off the device now, so a queue
+        // that stops in the background is diagnosable from the uploaded log.
+        log.flush()
     }
 
     /// Logged with the hold's duration: for `playing`, that is the time from the

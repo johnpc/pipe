@@ -41,7 +41,7 @@ idle ─load(refresh)─▶ resolving ─resolved / resolveFailed─▶ loading 
 | `playerStarted` | loading | `buffering` | clears `startAt` |
 | `status(.playing)` | any | `playing` | `releaseHold("playing")` (its `ms` field is the start latency) |
 | `status(.paused)` | loading/buffering/playing | `paused` | — (an external pause is adopted, never fought) |
-| `status(.waiting)` | intends to play | `buffering` | — (while paused: ignored) |
+| `status(.waiting)` | intends to play | `buffering` | `beginHold` — a stream that dies in the background goes quiet before anything reports it, and iOS suspends the silent app within seconds; the hold buys the watchdog its reload (while paused: ignored) |
 | `receiver(state)` | casting, not idle/failed | `playing` / `paused` / `buffering` | — (`idle` is not mirrored; the finish arrives as `ended`) |
 | `ready` | any | same | clears the load-failure budget |
 | `pause` | not idle | `paused` | `releaseHold("pause")` |
@@ -74,8 +74,11 @@ suspends the app), `EndOfItemPolicy` (premature end vs genuine finish),
 to refresh the next item's URL), `StallWatchdogPolicy` (a player that intends
 to play but has had no progress — playhead or buffered range — for 20 s while
 the engine says it is buffering, or 5 s while it is not, is reloaded via
-`stalled`; `PlayerState+Watchdog` samples every 5 s while the phase intends to
-play and stops as soon as the engine reports playing).
+`stalled`; at once when the item's error log shows the server refusing its URL
+since the wait began — 403/404/410, `StallObservation.urlDead` — because
+nothing more will arrive and the budget would only spend the background time
+the reload needs; `PlayerState+Watchdog` samples every 5 s while the phase
+intends to play and stops as soon as the engine reports playing).
 
 Still outside the reducer, on purpose: `ItemTransition` (the UIKit background
 task the `beginHold` / `releaseHold` effects drive) and `castLoadedVideoId`
@@ -84,15 +87,21 @@ task the `beginHold` / `releaseHold` effects drive) and `castLoadedVideoId`
 ## 2. Queue item resolution — `QueueItem.resolution` (explicit)
 
 `StreamResolution`: **pending** (queued from a list row, no URLs yet),
-**resolving** (a background fetch is in flight), **resolved(Date)** (stale once
-older than `StreamFreshness.maxAge`), or **failed** (a background fetch failed;
-the play path's own refresh is the retry). Derived from the persisted
-`resolvedAt` plus the in-memory `resolveAttempt`, which `Playback.resolvePending`
-(instant "Add to queue") and the next-item prefetch both record. `isBusy`
-(resolving or failed) is what `NextItemPrefetchPolicy` consults, so two
-resolvers never race for one item and a failed fetch is not retried every tick.
-`RefreshMode` (`.ifStale` / `.force` / `.never`) is how `playItem` treats the
-stored URLs.
+**resolving** (a background fetch or liveness probe is in flight),
+**resolved(Date)** (stale once older than `StreamFreshness.maxAge`), or
+**failed** (a background fetch failed; the play path's own refresh is the last
+resort). Derived from the persisted `resolvedAt` plus the in-memory
+`resolveAttempt` (`none` / `inFlight` / `failed(attempts:)` / `verified`), which
+`Playback.resolvePending` (instant "Add to queue") and the next-item prefetch
+both record. `NextItemPrefetchPolicy.action` reads `resolveAttempt` directly in
+the last two minutes of the current item: a stale URL → **resolve**; a
+fresh-looking one → **verify** (`StreamProbe` asks the server whether it still
+answers — a URL can be dead long before it is old; refused → resolve, and the
+result is marked `verified` so the tick leaves it alone); `inFlight` /
+`verified` → nothing; `failed(1)` → one more resolve halfway through the lead
+time, `failed(2)` → nothing. `isBusy` (resolving or failed) is what the queue
+UI consults. `RefreshMode` (`.ifStale` / `.force` / `.never`) is how `playItem`
+treats the stored URLs.
 
 ## 3. Cast session — `CastConnectionState` + `CastPlaybackState` (explicit)
 

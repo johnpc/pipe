@@ -65,6 +65,15 @@ struct PlayerStallWatchdogTests {
         #expect(buffer.exportText().contains("refreshing stale url"))
     }
 
+    @Test func aRefusedURLIsReloadedOnTheFirstTick() {
+        let (player, buffer) = waitingPlayer()
+        let refused = StallObservation(progress: StallProgress(position: 42, bufferedEnd: 42), engine: .buffering, urlDead: true)
+        player.stallWatchdogTick(now: t0.addingTimeInterval(5), observed: refused)
+        #expect(player.phase == .resolving)
+        #expect(player.pendingSeek == 42)
+        #expect(buffer.exportText().contains("urlDead=true"))
+    }
+
     @Test func progressResetsTheClock() {
         let (player, _) = waitingPlayer()
         player.stallWatchdogTick(now: t0.addingTimeInterval(5), observed: quiet())

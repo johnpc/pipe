@@ -47,8 +47,20 @@ struct QueueItem: Identifiable, Equatable, Codable {
         switch resolveAttempt {
         case .inFlight: return .resolving
         case .failed: return .failed
-        case .none: return resolvedAt.map { .resolved($0) } ?? .pending
+        case .none, .verified: return resolvedAt.map { .resolved($0) } ?? .pending
         }
+    }
+
+    /// Background fetches of this item's URLs that have failed so far.
+    var failedResolves: Int {
+        if case let .failed(attempts) = resolveAttempt { return attempts }
+        return 0
+    }
+
+    /// The URL the player will open for this item, for a liveness probe:
+    /// YouTube's HLS master when offered, else the direct stream.
+    func probeURL(videoMode: Bool) -> URL? {
+        URL(string: hlsUrl.isEmpty ? playbackURL(videoMode: videoMode) : hlsUrl)
     }
 
     // `id` is generated, not part of the persisted payload.
@@ -67,13 +79,16 @@ struct QueueItem: Identifiable, Equatable, Codable {
     var castPlaybackURL: String { castUrl.isEmpty ? (url.isEmpty ? hlsUrl : url) : castUrl }
 }
 
-/// A background resolution in progress (`inFlight`) or one that failed, so the
-/// periodic prefetch neither starts a second fetch nor hammers the instance.
-/// The play path's own refresh is the retry after `failed`.
+/// A background resolution in progress (`inFlight`), one that failed (with how
+/// many times, so the prefetch retries once and then leaves it to the play
+/// path's own refresh), or a stored URL the prefetch has probed and found alive
+/// (`verified`), so the periodic tick neither starts a second fetch nor
+/// hammers the instance.
 enum ResolveAttempt: Equatable {
     case none
     case inFlight
-    case failed
+    case failed(attempts: Int)
+    case verified
 }
 
 /// The lifecycle of a queue item's stream URLs: queued from a list row with no

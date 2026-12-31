@@ -51,7 +51,7 @@ extension PlayerState {
     /// player has started.
     func stallWatchdogTick(now: Date = Date()) {
         guard phase == .buffering || phase == .playing, let player else { stallWatchdog.silentSince = now; return }
-        stallWatchdogTick(now: now, observed: StallObservation.read(player, position: currentTime))
+        stallWatchdogTick(now: now, observed: StallObservation.read(player, position: currentTime, since: stallWatchdog.silentSince))
     }
 
     /// Judge one observation against the policy; reload when it says so.
@@ -65,11 +65,11 @@ extension PlayerState {
         }
         stallWatchdog.lastProgress = observed.progress
         let silentFor = now.timeIntervalSince(stallWatchdog.silentSince ?? now)
-        guard StallWatchdogPolicy.verdict(silentFor: silentFor, engine: observed.engine) == .reload else { return }
+        guard StallWatchdogPolicy.verdict(silentFor: silentFor, engine: observed.engine, urlDead: observed.urlDead) == .reload else { return }
         let item = queue[currentIndex]
         let isLocal = downloads?.localURLString(for: item.videoId) != nil
         log.event("stall", "watchdog reload", fields: [
-            "videoId": item.videoId, "silentFor": String(Int(silentFor)),
+            "videoId": item.videoId, "silentFor": String(Int(silentFor)), "urlDead": String(observed.urlDead),
             "engine": observed.engine.label, "at": String(Int(currentTime)),
         ])
         // The reload re-arms through the lifecycle with a fresh clock.

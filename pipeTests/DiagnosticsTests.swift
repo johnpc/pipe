@@ -145,6 +145,47 @@ struct DiagnosticsTests {
     }
 }
 
+extension DiagnosticsTests {
+    @Test func aRejectedBatchIsKeptAndRetriedByTheNextFlush() async throws {
+        // The upload in flight as iOS suspends the app (right after a stream
+        // dies in the background) is the one that explains the stall; it must
+        // not vanish with the failed request.
+        let captured = Captured()
+        CapturingURLProtocol.setHandler { req in
+            captured.request = req
+            captured.body = req.httpBodyStream.map { Captured.read($0) } ?? req.httpBody
+        }
+        CapturingURLProtocol.setStatus(503)
+        let identity = DeviceIdentity(defaults: UserDefaults(suiteName: "r-\(UUID().uuidString)")!, sessionId: "s")
+        let sink = RemoteLogSink(endpoint: URL(string: "https://example.test/logs")!, apiKey: "k", identity: identity,
+                                 session: CapturingURLProtocol.makeSession(), batchSize: 2)
+        sink.write(PlaybackLogEntry(time: Date(timeIntervalSince1970: 0), category: "progress", message: "heartbeat", fields: [:]))
+        sink.write(PlaybackLogEntry(time: Date(timeIntervalSince1970: 1), category: "stall", message: "playbackStalled", fields: [:]))
+        try await Task.sleep(nanoseconds: 500_000_000)
+        #expect(captured.request != nil)
+        #expect(sink.pendingCount == 2)  // refused: kept, in order
+
+        CapturingURLProtocol.setStatus(200)
+        captured.body = nil
+        sink.write(PlaybackLogEntry(time: Date(timeIntervalSince1970: 2), category: "hold", message: "begin", fields: [:]))
+        sink.flush()
+        try await Task.sleep(nanoseconds: 500_000_000)
+        #expect(sink.pendingCount == 0)
+        let body = try #require(captured.body)
+        let json = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+        let records = try #require(json["records"] as? [[String: Any]])
+        #expect(records.map { $0["message"] as? String } == ["heartbeat", "playbackStalled", "begin"])
+    }
+
+    @Test func acceptanceIsATwoHundred() {
+        let url = URL(string: "https://example.test/logs")!
+        #expect(RemoteLogSink.accepted(response: HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil), error: nil))
+        #expect(!RemoteLogSink.accepted(response: HTTPURLResponse(url: url, statusCode: 429, httpVersion: nil, headerFields: nil), error: nil))
+        #expect(!RemoteLogSink.accepted(response: nil, error: URLError(.notConnectedToInternet)))
+        #expect(!RemoteLogSink.accepted(response: nil, error: nil))
+    }
+}
+
 /// Thread-safe capture box for the mocked request (URLProtocol runs off-thread).
 final class Captured: @unchecked Sendable {
     var request: URLRequest?

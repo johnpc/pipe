@@ -134,6 +134,18 @@ enum StepDefinitions {
             XCTAssertTrue(waitUntil(budget) { (button.value as? String) == expected },
                           "Player should report \(expected) within \(Int(budget))s; it reports \(String(describing: button.value))")
         }
+        // The hand-off to the next queue item: the mini player's title changes
+        // and the new item is audibly playing. Its own budget, because the
+        // current (synthetic, 30 s) clip has to finish first.
+        r.define("the mini player should move on to the next video within (\\d+) seconds") { w in
+            let budget = TimeInterval(w.capture()) ?? long
+            let title = miniPlayerTitle(w)
+            XCTAssertTrue(title.waitForExistence(timeout: long), "Mini player should be showing the current item")
+            let before = title.label
+            let button = w.app.buttons["miniPlayPauseButton"]
+            XCTAssertTrue(waitUntil(budget) { title.exists && title.label != before && (button.value as? String) == "Playing" },
+                          "The next item should be playing within \(Int(budget))s; the mini player shows \(title.exists ? title.label : "nothing") / \(String(describing: button.value))")
+        }
         r.define("the mini player status should say \"(.+)\"") { w in
             let status = w.app.staticTexts["miniPlayerStatus"]
             let expected = w.capture()

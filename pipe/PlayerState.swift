@@ -111,6 +111,8 @@ class PlayerState: ObservableObject {
     }
     /// Mints fresh stream URLs (injectable; see `StreamResolver`).
     var resolver: StreamResolving = PipedStreamResolver()
+    /// Checks a stored URL still answers before the hand-off (injectable; see `StreamProbe`).
+    var streamProbe: StreamProbing = StreamProbe()
     /// Last 30s bucket for which a progress heartbeat was logged (dedupes the
     /// 5s time-observer ticks down to ~one heartbeat per 30s).
     var lastHeartbeatBucket = -1

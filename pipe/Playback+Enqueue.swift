@@ -44,7 +44,7 @@ extension Playback {
             player.registerChapters(resolved.chapters, for: videoId)
             player.applyResolvedURLs(resolved)
         } catch {
-            player.setResolveAttempt(.failed, for: videoId)
+            player.setResolveAttempt(.failed(attempts: 1), for: videoId)
             player.log.event("playbackError", errorEventName(for: action),
                              fields: ["videoId": videoId, "reason": errorReason(error),
                                       "error": error.localizedDescription])
