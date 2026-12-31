@@ -207,8 +207,14 @@ struct PlaybackLifecycle: Equatable {
             if phase == .loading || phase == .buffering || phase == .playing { phase = .paused }
             return []
         case .waitingToPlayAtSpecifiedRate:
-            if phase.intendsToPlay { phase = .buffering }
-            return []
+            // A rebuffer mid-item takes the hold too: when a stream dies in the
+            // background, iOS suspends the silent app within seconds — before
+            // the watchdog can judge it or AVFoundation reports the failure
+            // (device logs showed the 403 surfacing only when the app was
+            // next opened). The hold is released again by `.playing`.
+            guard phase.intendsToPlay else { return [] }
+            phase = .buffering
+            return [.beginHold]
         @unknown default:
             return []
         }

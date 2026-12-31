@@ -160,6 +160,20 @@ def rewrite_images(node, thumb_url: str):
 STALL_PREFIX = "/stall"
 STALL_SECONDS = 300
 
+# Instance path prefix whose stream URLs are dead on arrival: `/expire/streams/<id>`
+# points every track and the HLS master at `/media/expired/...`, which answers
+# 403 like an expired googlevideo URL — unless the request carries `refresh=1`
+# (the app asking for a fresh URL), which gets the live media. That is what a
+# queued item looks like when its stored URL dies before its turn comes.
+EXPIRE_PREFIX = "/expire"
+
+
+def expired_streams(doc: dict, base: str) -> dict:
+    doc["hls"] = doc["hls"].replace(f"{base}/media/", f"{base}/media/expired/")
+    for track in doc["audioStreams"] + doc["videoStreams"]:
+        track["url"] = track["url"].replace(f"{base}/media/", f"{base}/media/expired/")
+    return doc
+
 
 def stalled_streams(doc: dict, base: str) -> dict:
     doc["hls"] = ""
@@ -168,7 +182,7 @@ def stalled_streams(doc: dict, base: str) -> dict:
     return doc
 
 
-def streams_for(fixtures: Fixtures, video_id: str, base: str, stall: bool = False):
+def streams_for(fixtures: Fixtures, video_id: str, base: str, stall: bool = False, expire: bool = False):
     """The streams template personalised for `video_id`, playing our media."""
     doc = fixtures.load("streams") or {}
     video = fixtures.video(video_id)
@@ -195,10 +209,12 @@ def streams_for(fixtures: Fixtures, video_id: str, base: str, stall: bool = Fals
     ]
     doc["subtitles"] = []
     doc["chapters"] = doc.get("chapters") or []
+    if expire:
+        return expired_streams(doc, base)
     return stalled_streams(doc, base) if stall else doc
 
 
-def route(fixtures: Fixtures, path: str, query: str, base: str, stall: bool = False):
+def route(fixtures: Fixtures, path: str, query: str, base: str, stall: bool = False, expire: bool = False):
     """(status, json-serialisable body) for an API path, or None if not an API path."""
     qs = parse_qs(query)
     thumb = f"{base}/media/thumb.jpg"
@@ -233,7 +249,9 @@ def route(fixtures: Fixtures, path: str, query: str, base: str, stall: bool = Fa
         video_id = unquote(path[len("/streams/"):])
         if not video_id:
             return 404, {"error": "NotFound", "message": "missing video id"}
-        return 200, streams_for(fixtures, video_id, base, stall=stall)
+        # A refresh is the app asking for a new URL: the expired flavour heals.
+        fresh = (qs.get("refresh") or [""])[0] == "1"
+        return 200, streams_for(fixtures, video_id, base, stall=stall, expire=expire and not fresh)
     return None
 
 
@@ -255,14 +273,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self, head_only=False):
         parsed = urlparse(self.path)
-        path, stall = parsed.path, False
+        path, stall, expire = parsed.path, False, False
         if path == STALL_PREFIX or path.startswith(STALL_PREFIX + "/"):
             path, stall = path[len(STALL_PREFIX):] or "/", True
+        if path == EXPIRE_PREFIX or path.startswith(EXPIRE_PREFIX + "/"):
+            path, expire = path[len(EXPIRE_PREFIX):] or "/", True
         if path.startswith("/media/stall/"):
             return self.stall_media(head_only)
+        if path.startswith("/media/expired/"):
+            return self.send_json(403, {"error": "Forbidden", "message": "expired stream url"}, head_only)
         if path.startswith("/media/"):
             return self.serve_media(path[len("/media/"):], head_only)
-        routed = route(self.fixtures, path, parsed.query, self.base(), stall=stall)
+        routed = route(self.fixtures, path, parsed.query, self.base(), stall=stall, expire=expire)
         if routed is None:
             return self.send_json(404, {"error": "NotFound", "message": parsed.path}, head_only)
         status, body = routed

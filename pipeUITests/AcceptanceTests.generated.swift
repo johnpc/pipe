@@ -340,6 +340,16 @@ final class QueueFeatureTests: AcceptanceTests {
 }
 
 
+/// Moving on to the next queued video
+final class QueueHandoffFeatureTests: AcceptanceTests {
+
+    func test_A_queued_video_whose_stream_URL_has_expired_still_starts_when_its_turn_comes() {
+        runScenario(feature: "queue_handoff.feature", scenario: "A queued video whose stream URL has expired still starts when its turn comes")
+    }
+
+}
+
+
 /// Recently Played
 final class RecentsFeatureTests: AcceptanceTests {
 

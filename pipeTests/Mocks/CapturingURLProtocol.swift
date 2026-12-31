@@ -8,7 +8,15 @@ import Foundation
 final class CapturingURLProtocol: URLProtocol {
     /// Set by each test before exercising the sink; guarded by `lock`.
     nonisolated(unsafe) static var onRequest: ((URLRequest) -> Void)?
+    /// The status every request is answered with; guarded by `lock`.
+    nonisolated(unsafe) private static var status = 200
     private static let lock = NSLock()
+
+    /// Answer the following requests with `status` (reset by `setHandler`).
+    static func setStatus(_ code: Int) {
+        lock.lock(); defer { lock.unlock() }
+        status = code
+    }
 
     static func makeSession() -> URLSession {
         let config = URLSessionConfiguration.ephemeral
@@ -19,6 +27,7 @@ final class CapturingURLProtocol: URLProtocol {
     static func setHandler(_ handler: @escaping (URLRequest) -> Void) {
         lock.lock(); defer { lock.unlock() }
         onRequest = handler
+        status = 200
     }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -27,9 +36,10 @@ final class CapturingURLProtocol: URLProtocol {
     override func startLoading() {
         CapturingURLProtocol.lock.lock()
         let handler = CapturingURLProtocol.onRequest
+        let status = CapturingURLProtocol.status
         CapturingURLProtocol.lock.unlock()
         handler?(request)
-        let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data("{\"ok\":true}".utf8))
         client?.urlProtocolDidFinishLoading(self)

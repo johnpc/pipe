@@ -59,19 +59,26 @@ struct PlayerPrefetchTests {
         #expect(buffer.exportText().components(separatedBy: "[prefetch] start").count == 2)
     }
 
-    @Test func failedPrefetchIsLoggedAndNotRetriedEveryTick() async {
+    @Test func failedPrefetchIsRetriedOnceThenParked() async {
         PipedAPI.session = MockURLProtocol.makeSession()
         MockURLProtocol.stubError(URLError(.notConnectedToInternet))
         defer { PipedAPI.session = .shared }
         let (player, buffer) = playerNearTheEnd()
 
-        player.handleProgress(currentTime: 290, itemDuration: 300)
+        // T-120: the first attempt fails and parks the item.
+        player.handleProgress(currentTime: 180, itemDuration: 300)
         await eventually { buffer.exportText().contains("[prefetch] failed") }
-        player.handleProgress(currentTime: 291, itemDuration: 300)
-
-        #expect(player.queue[1].resolvedAt == nil)
-        #expect(player.queue[1].resolution == .failed)  // parked, not re-fetched
+        player.handleProgress(currentTime: 181, itemDuration: 300)
+        #expect(player.queue[1].resolution == .failed)
         #expect(buffer.exportText().components(separatedBy: "[prefetch] start").count == 2)
+
+        // T-60: one more try; after that the hand-off's own refresh is the fallback.
+        player.handleProgress(currentTime: 240, itemDuration: 300)
+        await eventually { buffer.exportText().contains("attempt=2") && buffer.exportText().components(separatedBy: "[prefetch] failed").count == 3 }
+        player.handleProgress(currentTime: 241, itemDuration: 300)
+        #expect(player.queue[1].resolvedAt == nil)
+        #expect(player.queue[1].resolveAttempt == .failed(attempts: 2))  // parked for good
+        #expect(buffer.exportText().components(separatedBy: "[prefetch] start").count == 3)
     }
 
     @Test func finishLeavesAnItemThatStartedPlayingAlone() {

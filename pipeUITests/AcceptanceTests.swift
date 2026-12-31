@@ -29,6 +29,9 @@ import XCTest
 ///                     connection; the fake backend is the fallback instance
 ///   `@stalled-media`  (with `@fake-server`) the backend's media answers but
 ///                     never sends a byte, so the player waits forever
+///   `@expired-urls`   (with `@fake-server`) every stream URL the backend hands
+///                     out is dead on arrival (403) until the app asks for a
+///                     fresh one with `?refresh=1`
 /// There is no skip path: every scenario must pass, every time.
 ///
 /// Base class only: the generator emits one subclass per feature file so CI's
@@ -57,6 +60,7 @@ class AcceptanceTests: XCTestCase {
         if scenario.tags.contains("@webm-streams") { args.append("--uitest-webm-streams") }
         if scenario.tags.contains("@fake-server") { args = ["--uitest-instance", StepDefinitions.fakeServerURL] }
         if scenario.tags.contains("@stalled-media") { args = ["--uitest-instance", StepDefinitions.fakeServerURL + "/stall"] }
+        if scenario.tags.contains("@expired-urls") { args = ["--uitest-instance", StepDefinitions.fakeServerURL + "/expire"] }
         if scenario.tags.contains("@dead-primary") {
             // A refused loopback port as the primary, the fake backend as the fallback.
             args = ["--uitest-instance", StepDefinitions.deadInstanceURL,

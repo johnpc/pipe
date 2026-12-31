@@ -10,11 +10,15 @@ struct StateEnumsTests {
         #expect(item.resolution == .pending)
         item.resolveAttempt = .inFlight
         #expect(item.resolution == .resolving && item.resolution.isBusy)
-        item.resolveAttempt = .failed
+        item.resolveAttempt = .failed(attempts: 1)
         #expect(item.resolution == .failed && item.resolution.isBusy)
+        #expect(item.failedResolves == 1)
         let now = Date()
         item.resolveAttempt = .none
         item.resolvedAt = now
+        #expect(item.resolution == .resolved(now) && !item.resolution.isBusy)
+        #expect(item.failedResolves == 0)
+        item.resolveAttempt = .verified  // probed alive: resolved, and not busy
         #expect(item.resolution == .resolved(now) && !item.resolution.isBusy)
     }
 

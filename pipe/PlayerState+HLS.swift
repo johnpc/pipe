@@ -21,15 +21,29 @@ extension PlayerState {
         // The lifecycle is in .loading (spinner + pause glyph) while the master is read.
         log.event("play", "hls audio", fields: ["videoId": item.videoId, "language": language])
         Task { [weak self] in
-            let rendition = await HLSMasterLoader.audioPlaylist(master: master, preferred: language)
+            let playlist = await HLSMasterLoader.audioPlaylist(master: master, preferred: language)
             await MainActor.run {
                 // A newer load owns the player now (see +Composed for the same guard).
                 guard let self, self.lifecycle.isCurrent(generation) else { return }
-                if rendition == nil {
-                    self.log.event("play", "hls audio rendition missing, using master", fields: ["videoId": item.videoId])
-                }
-                self.startPlayer(AVPlayer(url: rendition ?? master), for: item)
+                self.startHLSAudio(item, master: master, playlist: playlist)
             }
+        }
+    }
+
+    /// Build the audio-mode player from what the master read said. A refused
+    /// master skips the player entirely: AVPlayer would take seconds to fail on
+    /// the same dead URL — background time the hand-off cannot spare — so the
+    /// lifecycle goes straight to the load-failure path and a fresh URL.
+    func startHLSAudio(_ item: QueueItem, master: URL, playlist: HLSMasterLoader.AudioPlaylist) {
+        switch playlist {
+        case let .rendition(url):
+            startPlayer(AVPlayer(url: url), for: item)
+        case .useMaster:
+            log.event("play", "hls audio rendition missing, using master", fields: ["videoId": item.videoId])
+            startPlayer(AVPlayer(url: master), for: item)
+        case let .dead(status):
+            log.event("play", "hls master dead", fields: ["videoId": item.videoId, "status": String(status)])
+            apply(.loadFailed(item: item, reason: ItemFailurePolicy.reason(httpStatus: status), isLocal: false))
         }
     }
 }

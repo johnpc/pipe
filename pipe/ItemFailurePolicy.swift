@@ -52,14 +52,7 @@ enum ItemFailurePolicy {
     static func reason(from error: Error?) -> String {
         guard let error else { return "playback failed" }
         let ns = error as NSError
-        if let http = httpStatus(in: ns) {
-            switch http {
-            case 403: return "the video server refused the stream (403)"
-            case 404: return "the stream is no longer available (404)"
-            case 429: return "the video server is rate-limiting (429)"
-            default: return "the video server returned an error (\(http))"
-            }
-        }
+        if let http = httpStatus(in: ns) { return reason(httpStatus: http) }
         switch (ns.domain, ns.code) {
         case (NSURLErrorDomain, NSURLErrorNotConnectedToInternet),
              (NSURLErrorDomain, NSURLErrorNetworkConnectionLost):
@@ -69,6 +62,16 @@ enum ItemFailurePolicy {
         default:
             let message = ns.localizedDescription
             return message.isEmpty ? "playback failed" : message
+        }
+    }
+
+    /// User-facing reason for an HTTP status the video server answered with.
+    static func reason(httpStatus: Int) -> String {
+        switch httpStatus {
+        case 403: return "the video server refused the stream (403)"
+        case 404: return "the stream is no longer available (404)"
+        case 429: return "the video server is rate-limiting (429)"
+        default: return "the video server returned an error (\(httpStatus))"
         }
     }
 

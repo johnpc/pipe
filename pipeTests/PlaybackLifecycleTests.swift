@@ -124,11 +124,14 @@ struct PlaybackLifecycleTests {
         #expect(!l.phase.isWaiting)
     }
 
-    @Test func rebufferingMidPlayKeepsIntentToPlay() {
+    @Test func rebufferingMidPlayKeepsIntentToPlayAndTakesTheHold() {
+        // A stream that dies in the background goes quiet before anything
+        // reports it; the hold keeps the app alive for the watchdog's reload.
         var l = playing()
-        #expect(l.apply(.status(.waitingToPlayAtSpecifiedRate)) == [])
+        #expect(l.apply(.status(.waitingToPlayAtSpecifiedRate)) == [.beginHold])
         #expect(l.phase == .buffering)
         #expect(l.phase.intendsToPlay)
+        #expect(l.apply(.status(.playing)) == [.releaseHold("playing")])
     }
 
     @Test func externalPauseIsAdopted() {
